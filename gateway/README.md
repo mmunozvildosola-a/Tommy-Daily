@@ -28,3 +28,6 @@ With WHATSAPP_AUTO_REGISTER=true configured on the Vercel production backend, a 
 The bot reacts to recognized submissions: ✅ newly saved; 🌀 unreadable or temporary error; ❌ duplicate, conflict or rejected. Successful registration/rename gives ✅. Unrelated messages, unidentified images and other groups get no reaction. A failed reaction does not roll back a saved result.
 
 To update an existing local gateway, replace gateway.mjs, core.mjs and ../lib/report.js together from the same commit, preserving .env and .wa-auth/. No new dependencies required for this update.
+
+## Read-only commands
+`!help`, `!daily`, `!monthly`, `!yearly`, `!stats`, `!records`, `!web` send a quoted reply in the configured group. No alias-based lookup, no registration or score changes from these commands. Failed requests get 🌀 (temporary) or ❌ (denied). Update gateway.mjs and core.mjs together after the backend deploys, preserving the local session and configuration.

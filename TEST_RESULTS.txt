@@ -18,3 +18,7 @@ Daily Bois launch update: 25 unit tests passed; Next.js production build passed.
 Headless browser smoke tests verified desktop/mobile layout, four game accents,
 public period/game switching and removal of player access and tagline.
 Reaction mapping tested with mocked gateway/API; live WhatsApp reactions pending.
+
+Commands update: 32 unit tests passed, covering all seven read-only commands,
+group/auth validation, identity lookup, score/report invariants and native units.
+Live WhatsApp command replies require local gateway update and verification.

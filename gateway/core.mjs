@@ -71,8 +71,24 @@ export async function ingest({msg,groupId,baseUrl,token,readImage,fetcher=fetch,
   try{return await apiResult(await send({action:'score',text:value,ocr,displayName:selected.displayName}))}catch{return 'failed'}
 }
 // A failed reaction must never rerun or undo a saved score.
-export async function processMessage(options,react){
-  const result=await ingest(options);
+export function queryCommand(value){
+  const match=typeof value==='string'&&value.trim().match(/^!(help|daily|monthly|yearly|stats|records|web)$/i);
+  return match?match[1].toLowerCase():null;
+}
+export async function processMessage(options,react,reply){
+  const selected=selectMessage(options.msg,options.groupId);
+  const query=selected&&!selected.image?queryCommand(selected.text):null;
+  let result;
+  if(query){
+    try{
+      const response=await (options.fetcher||fetch)(options.baseUrl.replace(/\/$/,'')+'/api/gateway',{method:'POST',headers:{Authorization:'Bearer '+options.token,'Content-Type':'application/json'},body:JSON.stringify({action:'command',command:query,groupId:options.groupId,senderId:selected.sender,alternateSenderId:selected.alternateSenderId}),signal:AbortSignal.timeout(15000)});
+      if(response.ok){
+        const data=await response.json();
+        if(data.status!=='reply'||typeof data.text!=='string'||!data.text.trim()||data.text.length>25000)result='failed';
+        else{await reply(options.msg.key,data.text);result='replied';}
+      }else result=await apiResult(response);
+    }catch{result='failed'}
+  }else result=await ingest(options);
   const emoji=reactionFor(result);
   if(emoji)try{await react(options.msg.key,emoji)}catch{/* connection failure; score remains committed */}
   return result;

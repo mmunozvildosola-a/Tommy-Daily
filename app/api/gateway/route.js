@@ -1,12 +1,19 @@
 import {db,gatewayAuthorized,today,fail,anchors,body,storeScore,HttpError} from '../../../lib/server.js';
 import {validateSubmission} from '../../../lib/submission.js';
 import {publicAlias,whatsappSender} from '../../../lib/identity.js';
+import {commands,commandReply} from '../../../lib/commands.js';
 export async function POST(request){
   try{
     if(!gatewayAuthorized(request))throw new HttpError(401,'No autorizado.');
     const input=await body(request);
     if(!process.env.WHATSAPP_GROUP_ID||input?.groupId!==process.env.WHATSAPP_GROUP_ID)throw new HttpError(403,'Grupo no autorizado.');
     if(!whatsappSender(input.senderId)||(input.alternateSenderId!=null&&!whatsappSender(input.alternateSenderId)))throw new HttpError(400,'Remitente no válido.');
+    if(input.action==='command'){
+      if(!commands.includes(input.command))throw new HttpError(400,'Comando no válido.');
+      const client=['help','web'].includes(input.command)?null:db();
+      const text=await commandReply({command:input.command,client,date:today(),senderId:input.senderId,alternateSenderId:input.alternateSenderId});
+      return Response.json({status:'reply',text});
+    }
     if(input.action!=null&&!['register','score'].includes(input.action))throw new HttpError(400,'Acción no válida.');
     const rename=input.action==='register';
     const name=publicAlias(rename?input.name:input.displayName);

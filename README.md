@@ -42,3 +42,6 @@ Aplica `supabase/whatsapp_registration.sql` después del esquema inicial. En el 
 - 🌀 Resultado reconocible pero ilegible o error temporal.
 - ❌ Resultado duplicado, en conflicto o rechazado; alias rechazado.
 - Sin reacción a conversaciones normales ni imágenes que no se puedan identificar como resultados.
+
+## Comandos del grupo
+`!help`, `!daily` (top 3), `!monthly` y `!yearly` (clasificaciones completas), `!stats` (estadísticas propias del mes, año e histórico), `!records` (récords de esos tres períodos) y `!web` (dashboard). Los comandos responden en el grupo autorizado, sin modificar puntajes ni crear perfiles. !stats solo resuelve la identidad privada del remitente; si no está vinculado, pide registro o ayuda del administrador. No altera el reporte automático. Los comandos de registro siguen reaccionando con ✅ al completarse.

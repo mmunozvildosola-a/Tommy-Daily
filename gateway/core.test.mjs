@@ -75,3 +75,26 @@ test('server denial, network failure and registration reactions',async()=>{
  assert.deepEqual(reactions,['❌','🌀','✅']);
  assert.equal(await processMessage({...options,msg,fetcher:async()=>Response.json({status:'saved'})},async()=>{throw Error('unavailable')}),'saved');
 });
+
+test('all read-only commands reply to the sender message and do not react to success',async()=>{
+ const replies=[],reactions=[],calls=[];
+ const fetcher=async(_url,opts)=>{calls.push(JSON.parse(opts.body));return Response.json({status:'reply',text:'Respuesta'})};
+ for(const name of ['help','daily','monthly','yearly','stats','records','web']){
+   const m={...msg,message:{conversation:'!'+name.toUpperCase()}};
+   assert.equal(await processMessage({...options,msg:m,fetcher},async(...args)=>reactions.push(args),async(...args)=>replies.push(args)),'replied');
+ }
+ assert.equal(replies.length,7);
+ assert.deepEqual(replies[0],[msg.key,'Respuesta']);
+ assert.deepEqual(calls.map(x=>x.command),['help','daily','monthly','yearly','stats','records','web']);
+ assert.ok(calls.every(x=>x.action==='command'&&x.senderId===sender&&x.groupId===groupId));
+ assert.equal(reactions.length,0);
+});
+test('command is ignored in another group, invalid commands are ignored, errors get swirl',async()=>{
+ const commands={...msg,message:{conversation:'!stats'}};
+ const forbidden=async()=>{assert.fail('must not call')};
+ assert.equal(await processMessage({...options,msg:{...commands,key:{...msg.key,remoteJid:'999@g.us'}},fetcher:forbidden},forbidden,forbidden),'ignored');
+ assert.equal(await processMessage({...options,msg:{...msg,message:{conversation:'!stats SomebodyElse'}},fetcher:forbidden},forbidden,forbidden),'ignored');
+ const reactions=[];
+ assert.equal(await processMessage({...options,msg:commands,fetcher:async()=>Response.json({error:'temporary'},{status:500})},async(_key,e)=>reactions.push(e),forbidden),'failed');
+ assert.deepEqual(reactions,['🌀']);
+});

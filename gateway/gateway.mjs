@@ -33,7 +33,7 @@ async function drain(){
   try{
     while(queue.length&&!stopping){
       const msg=queue.shift();
-      try{const result=await processMessage({msg,groupId,baseUrl,token,readImage:imageText,anchors},async(key,emoji)=>{if(!connected||key.remoteJid!==groupId)throw Error('Disconnected');await active.sendMessage(groupId,{react:{text:emoji,key}});});if(result==='registered')console.log('Player: alias updated');else if(result==='invalid-alias')console.log('Player: invalid alias');else if(result!=='ignored')console.log('Score:',result);}
+      try{const result=await processMessage({msg,groupId,baseUrl,token,readImage:imageText,anchors},async(key,emoji)=>{if(!connected||key.remoteJid!==groupId)throw Error('Disconnected');await active.sendMessage(groupId,{react:{text:emoji,key}});},async(key,text)=>{if(!connected||key.remoteJid!==groupId)throw Error('Disconnected');await active.sendMessage(groupId,{text},{quoted:msg});});if(result==='replied')console.log('Command: replied');else if(result==='registered')console.log('Player: alias updated');else if(result==='invalid-alias')console.log('Player: invalid alias');else if(result!=='ignored')console.log('Score:',result);}
       catch{console.error('Score processing failed; resend the score if necessary.');}
     }
   }finally{working=false;}
