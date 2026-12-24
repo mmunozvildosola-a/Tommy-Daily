@@ -8,3 +8,8 @@ direct SELECT denied to anon/authenticated, and all four RPCs restricted to serv
 Security advisor: informational RLS-without-policies notices (intentional).
 No production players or credentials seeded.
 Live WhatsApp send and Vercel deployment not yet tested.
+
+Registration update: 22 unit tests passed; production build passed.
+Local PostgreSQL tests passed for auto-creation, registration/rename,
+stable public identity and existing scores, LID reconciliation and access control.
+Live migration applied; existing scores preserved, anonymous table/RPC access denied.

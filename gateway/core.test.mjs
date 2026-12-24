@@ -28,3 +28,18 @@ test('OCR images only, no raw image sent and unrecognized OCR ignored',async()=>
  assert.equal(await ingest({...options,msg:image,readImage:async()=> 'not a game',fetcher:()=>{throw Error('must not call')}}),'ignored');
 });
 test('private sender alternate ID normalized',()=>{assert.equal(selectMessage({...msg,key:{...msg.key,participantAlt:'123:4@s.whatsapp.net'}},groupId).sender,'123@s.whatsapp.net')});
+test('new score carries a safe display name and alternate private identifier',async()=>{
+ const input={...msg,pushName:'Buster',key:{...msg.key,participantAlt:'123@s.whatsapp.net'}};
+ let received;
+ const fetcher=async(_u,o)=>{received=JSON.parse(o.body);return Response.json({status:'saved'})};
+ assert.equal(await ingest({...options,msg:input,fetcher}),'saved');
+ assert.equal(received.displayName,'Buster');assert.equal(received.alternateSenderId,sender);assert.equal(received.action,'score');
+});
+test('registration command creates or renames only sender, no score required',async()=>{
+ let received;
+ const fetcher=async(_u,o)=>{received=JSON.parse(o.body);return Response.json({status:'registered'})};
+ const command={...msg,message:{conversation:'!register Nuevo Alias'}};
+ assert.equal(await ingest({...options,msg:command,fetcher}),'registered');
+ assert.equal(received.action,'register');assert.equal(received.name,'Nuevo Alias');assert.equal(received.senderId,sender);assert.equal(received.text,undefined);
+ assert.equal(await ingest({...options,msg:{...command,message:{conversation:'!registro +56 999 999 999'}},fetcher:()=>{throw Error('no call')}}),'invalid-alias');
+});

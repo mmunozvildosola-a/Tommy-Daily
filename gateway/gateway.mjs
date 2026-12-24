@@ -33,7 +33,7 @@ async function drain(){
   try{
     while(queue.length&&!stopping){
       const msg=queue.shift();
-      try{const result=await ingest({msg,groupId,baseUrl,token,readImage:imageText,anchors});if(result!=='ignored')console.log('Score:',result);}
+      try{const result=await ingest({msg,groupId,baseUrl,token,readImage:imageText,anchors});if(result==='registered')console.log('Player: alias updated');else if(result==='invalid-alias')console.log('Player: invalid alias');else if(result!=='ignored')console.log('Score:',result);}
       catch{console.error('Score processing failed; resend the score if necessary.');}
     }
   }finally{working=false;}

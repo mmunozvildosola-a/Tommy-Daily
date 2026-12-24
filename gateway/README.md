@@ -19,3 +19,7 @@ Never attach a real SIM session or credentials to a public repository. `.wa-auth
 ## Free hosting constraint
 
 No paid infrastructure has been enabled. Vercel and Supabase continue to host the public dashboard/API and database. The gateway itself still requires an always-on Node.js host with persistent private storage and an outbound WhatsApp connection. Test locally first; select and confirm eligibility/limits for a strictly free VM before provisioning one. A sleeping free web service is not a reliable always-on host. This gateway has not yet been paired to a real WhatsApp account or tested for end-to-end sending.
+
+
+## Player registration
+With WHATSAPP_AUTO_REGISTER=true configured on the Vercel production backend, a recognized score from an unmapped sender creates a published player from their WhatsApp display name; if unavailable or unsafe, a random non-identifying alias is generated. Before enabling this in a real group, notify members that aliases/scores are public and obtain their agreement. `!register Nombre` (or `!registro Nombre`) creates or renames only that sender's own player; score history stays attached to the same identity. Phone numbers, email addresses and links are rejected as aliases. Display name is not re-applied to existing players. Senders' phone and LID variants are mapped privately when both are available. The bot does not message the group to confirm renames. Existing manually mapped players continue to work.
