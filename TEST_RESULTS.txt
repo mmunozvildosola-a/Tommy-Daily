@@ -13,3 +13,8 @@ Registration update: 22 unit tests passed; production build passed.
 Local PostgreSQL tests passed for auto-creation, registration/rename,
 stable public identity and existing scores, LID reconciliation and access control.
 Live migration applied; existing scores preserved, anonymous table/RPC access denied.
+
+Daily Bois launch update: 25 unit tests passed; Next.js production build passed.
+Headless browser smoke tests verified desktop/mobile layout, four game accents,
+public period/game switching and removal of player access and tagline.
+Reaction mapping tested with mocked gateway/API; live WhatsApp reactions pending.

@@ -43,3 +43,35 @@ test('registration command creates or renames only sender, no score required',as
  assert.equal(received.action,'register');assert.equal(received.name,'Nuevo Alias');assert.equal(received.senderId,sender);assert.equal(received.text,undefined);
  assert.equal(await ingest({...options,msg:{...command,message:{conversation:'!registro +56 999 999 999'}},fetcher:()=>{throw Error('no call')}}),'invalid-alias');
 });
+import {reactionFor,processMessage,looksLikeScore} from './core.mjs';
+test('reaction mapping distinguishes first registration, denied duplicate, and retry',()=>{
+ assert.equal(reactionFor('saved'),'✅');
+ assert.equal(reactionFor('registered'),'✅');
+ assert.equal(reactionFor('duplicate'),'❌');
+ assert.equal(reactionFor('conflict'),'❌');
+ assert.equal(reactionFor('denied'),'❌');
+ assert.equal(reactionFor('unreadable'),'🌀');
+ assert.equal(reactionFor('failed'),'🌀');
+ assert.equal(reactionFor('ignored'),null);
+});
+test('reaction attaches to incoming score and ignores unrelated messages',async()=>{
+ const reactions=[];
+ const react=async(key,emoji)=>reactions.push([key,emoji]);
+ const fetcher=async()=>Response.json({status:'saved'});
+ assert.equal(await processMessage({...options,msg,fetcher},react),'saved');
+ assert.deepEqual(reactions,[[msg.key,'✅']]);
+ assert.equal(await processMessage({...options,msg:{...msg,message:{conversation:'Hello friends'}},fetcher},react),'ignored');
+ assert.equal(reactions.length,1);
+ assert.equal(await processMessage({...options,msg:{...msg,message:{conversation:'Krillion #137\nunreadable'}},fetcher},react),'unreadable');
+ assert.equal(reactions.at(-1)[1],'🌀');
+ assert.equal(await processMessage({...options,msg,fetcher:async()=>Response.json({status:'duplicate'})},react),'duplicate');
+ assert.equal(reactions.at(-1)[1],'❌');
+});
+test('server denial, network failure and registration reactions',async()=>{
+ const reactions=[];const react=async(_key,emoji)=>reactions.push(emoji);
+ assert.equal(await processMessage({...options,msg,fetcher:async()=>Response.json({error:'denied'},{status:403})},react),'unmapped');
+ assert.equal(await processMessage({...options,msg,fetcher:async()=>{throw Error('network')}},react),'failed');
+ assert.equal(await processMessage({...options,msg:{...msg,message:{conversation:'!register Daily Boy'}},fetcher:async()=>Response.json({status:'registered'})},react),'registered');
+ assert.deepEqual(reactions,['❌','🌀','✅']);
+ assert.equal(await processMessage({...options,msg,fetcher:async()=>Response.json({status:'saved'})},async()=>{throw Error('unavailable')}),'saved');
+});

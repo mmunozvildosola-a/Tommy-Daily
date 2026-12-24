@@ -5,7 +5,7 @@ import {createWorker} from 'tesseract.js';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
 import {mkdir} from 'node:fs/promises';
-import {ingest,groupJid,selectMessage,MAX_IMAGE} from './core.mjs';
+import {processMessage,groupJid,selectMessage,MAX_IMAGE} from './core.mjs';
 import {reportTick} from '../lib/report.js';
 import {defaults} from '../lib/games.js';
 const discover=process.argv.includes('--discover'),identify=process.argv.includes('--identify');
@@ -33,7 +33,7 @@ async function drain(){
   try{
     while(queue.length&&!stopping){
       const msg=queue.shift();
-      try{const result=await ingest({msg,groupId,baseUrl,token,readImage:imageText,anchors});if(result==='registered')console.log('Player: alias updated');else if(result==='invalid-alias')console.log('Player: invalid alias');else if(result!=='ignored')console.log('Score:',result);}
+      try{const result=await processMessage({msg,groupId,baseUrl,token,readImage:imageText,anchors},async(key,emoji)=>{if(!connected||key.remoteJid!==groupId)throw Error('Disconnected');await active.sendMessage(groupId,{react:{text:emoji,key}});});if(result==='registered')console.log('Player: alias updated');else if(result==='invalid-alias')console.log('Player: invalid alias');else if(result!=='ignored')console.log('Score:',result);}
       catch{console.error('Score processing failed; resend the score if necessary.');}
     }
   }finally{working=false;}

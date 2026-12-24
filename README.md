@@ -1,4 +1,4 @@
-# Tommy & Daily
+# Daily Bois
 
 Clasificación pública en español para Daily Orbs, Krillion, MapTap y Magnitudle (Size It Up). Next.js + Supabase + Vercel, sin unificar puntajes.
 
@@ -6,7 +6,7 @@ Clasificación pública en español para Daily Orbs, Krillion, MapTap y Magnitud
 - Tablas independientes diarias, mensuales, anuales e históricas por puntaje acumulado. Récord individual del mes, año e histórico, partidas y promedio informativos.
 - Orbs: solo orbes ganados (0–12), sin corazones perdidos. Krillion y MapTap: puntaje original. Size It Up: 0–500. Connections excluido.
 - Un resultado por jugador, juego y fecha/puzzle. Duplicado idéntico no se repite; conflicto no sobrescribe el original.
-- Texto compartido u OCR local en navegador, con revisión antes de guardar. Solo se persiste puntaje y metadatos, no el mensaje o imagen.
+- Texto compartido u OCR local en el gateway de WhatsApp. Solo se persiste puntaje y metadatos, no el mensaje o imagen.
 - Lectura pública sin cuenta. Escritura autenticada y limitada a jugadores habilitados; todos los identificadores reales son privados. Solo alias aprobados aparecen en clasificaciones públicas y reportes.
 
 ## Desarrollo
@@ -25,14 +25,20 @@ Importa el repositorio en https://vercel.com/new en el plan Hobby personal. Conf
 - SUPABASE_SECRET_KEY: clave privada del servidor (nunca NEXT_PUBLIC ni en un repositorio).
 - GATEWAY_TOKEN: secreto aleatorio de al menos 32 caracteres, y WHATSAPP_GROUP_ID: grupo permitido. Mantener vacíos hasta conectar WhatsApp.
 
-Sin las claves de Supabase se muestra demo; no es un despliegue real. Prueba el sitio publicado, tanto sin sesión como con un jugador autorizado. No almacenes datos personales o secretos en el repositorio.
+Sin las claves de Supabase se muestra demo; no es un despliegue real. El dashboard público es de solo lectura y no muestra acceso de jugadores. No almacenes datos personales o secretos en el repositorio.
 
-## WhatsApp: interfaz de transporte, no conexión activa
+## WhatsApp: interfaz de transporte
 La API POST /api/gateway acepta {groupId,senderId,text,ocr} con Authorization: Bearer GATEWAY_TOKEN. Requiere identificador exacto del grupo y del jugador autorizado. El transporte debe descartar mensajes ajenos al grupo y efectuar OCR si recibe imagen, antes de llamar al endpoint. No se guarda el texto original.
 
 El módulo lib/report.js exporta reportTick para un transporte persistente. Proporciona baseUrl, token, groupId y sendText(groupId,text); llama una vez por segundo entre 23:56 y 23:59:30 hora de Santiago, sin llamadas concurrentes del mismo proceso. El servidor elige y persiste un instante aleatorio entre 23:57:00 y 23:59:30 inclusive (America/Santiago, horario de verano incluido). POST /api/gateway/report con {action:"claim",groupId} obtiene el reporte solo si ha llegado su hora. Envía el texto por WhatsApp y confirma con {action:"ack",groupId,claimId}. El reporte contiene top tres de cada juego para el día; empates en tercer lugar se incluyen. Se omiten alias no publicados. El claim es atómico y no se reintenta automáticamente: si falla el envío o la confirmación, revisar el estado y verificar manualmente en el grupo antes de cualquier reenvío. No enviará deliberadamente después de la ventana; latencia de red y entrega por WhatsApp impiden prometer precisión absoluta.
 
-El transporte real de WhatsApp, sesión del SIM de prueba, OCR automático de mensajes de imagen y alojamiento persistente gratuito no están conectados ni verificados. Vercel Hobby no debe usarse como proceso de WhatsApp permanente ni como temporizador de segundos. No activar un servicio pagado; probar primero con transporte local o una opción gratuita confirmada. Nunca compartir QR, credenciales ni archivos de sesión.
+El gateway local con el SIM dedicado se ejecuta en un PC siempre encendido; se han probado los cuatro juegos en el grupo de prueba. Las reacciones nuevas y el reporte automático requieren validación en vivo. Vercel Hobby no debe usarse como proceso de WhatsApp permanente ni como temporizador de segundos. No activar un servicio pagado; probar primero con transporte local o una opción gratuita confirmada. Nunca compartir QR, credenciales ni archivos de sesión.
 
 ## Registro automático por WhatsApp
 Aplica `supabase/whatsapp_registration.sql` después del esquema inicial. En el grupo autorizado, activa WHATSAPP_AUTO_REGISTER=true en el servidor solo tras informar a los participantes sobre la tabla pública y obtener su acuerdo. El primer resultado válido crea un jugador con su nombre de perfil si es apto como alias; en caso contrario asigna un alias aleatorio. `!register Nombre` o `!registro Nombre` crea o cambia el alias de ese remitente sin borrar puntajes. El nombre de perfil no reemplaza un alias existente. Los IDs privados y variantes LID se vinculan en la tabla privada whatsapp_identities.
+
+### Reacciones de WhatsApp
+- ✅ Resultado nuevo guardado o registro/cambio de alias exitoso.
+- 🌀 Resultado reconocible pero ilegible o error temporal.
+- ❌ Resultado duplicado, en conflicto o rechazado; alias rechazado.
+- Sin reacción a conversaciones normales ni imágenes que no se puedan identificar como resultados.

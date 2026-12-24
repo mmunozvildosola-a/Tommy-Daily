@@ -26,6 +26,27 @@ export function selectMessage(msg,groupId){
   }
   return null;
 }
+// Do not react to everyday chat or arbitrary photographs. A plausible result marker
+// is enough to mark a malformed share or OCR result for another attempt.
+export function looksLikeScore(value){
+  return typeof value==='string'&&/(?:\bdaily\s+orbs\b|\borbs?\s+earned\b|\bhearts?\s+lost\b|\bkrillion\s*#|\bmaptap\.gg\b|\bsize\s+it\s+up\s*#|magnitudle\.com\/size-it-up)/i.test(value);
+}
+export function reactionFor(status){
+  if(status==='saved'||status==='registered')return '✅';
+  if(['unreadable','failed','unknown'].includes(status))return '🌀';
+  if(['duplicate','conflict','unmapped','invalid-alias','denied'].includes(status))return '❌';
+  return null;
+}
+async function apiResult(response,register=false){
+  if(response.status===403)return 'unmapped';
+  if(response.status===409)return 'conflict';
+  if([400,401,404,422].includes(response.status))return 'denied';
+  if(!response.ok)return 'failed';
+  try{
+    const data=await response.json();
+    return (register?['registered']:['saved','duplicate','conflict']).includes(data.status)?data.status:'unknown';
+  }catch{return 'failed'}
+}
 export async function ingest({msg,groupId,baseUrl,token,readImage,fetcher=fetch,anchors=defaults,now=()=>new Date()}){
   const selected=selectMessage(msg,groupId);
   if(!selected)return 'ignored';
@@ -34,18 +55,25 @@ export async function ingest({msg,groupId,baseUrl,token,readImage,fetcher=fetch,
   if(command&&!command.name)return 'invalid-alias';
   const ids={groupId,senderId:selected.sender,alternateSenderId:selected.alternateSenderId};
   const send=async(payload)=>fetcher(baseUrl.replace(/\/$/,'')+'/api/gateway',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({...ids,...payload}),signal:AbortSignal.timeout(15000)});
-  if(command){const response=await send({action:'register',name:command.name});if(!response.ok)throw Error('Registration HTTP '+response.status);return (await response.json()).status==='registered'?'registered':'unknown';}
-  // Prefer recognized text if the message caption is already a valid score.
-  let ocr=false;
-  if(selected.image&&validateSubmission(value,dayAt(now()),{anchors}).error){
-    value=await readImage(msg);
-    ocr=true;
+  if(command){
+    try{return await apiResult(await send({action:'register',name:command.name}),true)}catch{return 'failed'}
   }
-  if(validateSubmission(value,dayAt(now()),{anchors,ocr}).error)return 'ignored';
-  const response=await send({action:'score',text:value,ocr,displayName:selected.displayName});
-  if(response.status===403)return 'unmapped';
-  if(response.status===409)return 'conflict';
-  if(!response.ok)throw Error('Gateway HTTP '+response.status);
-  const data=await response.json();
-  return ['saved','duplicate','conflict'].includes(data.status)?data.status:'unknown';
+  let ocr=false;
+  const captionCandidate=looksLikeScore(value);
+  if(selected.image&&validateSubmission(value,dayAt(now()),{anchors}).error){
+    try{value=await readImage(msg);ocr=true;}catch{return captionCandidate?'unreadable':'ignored'}
+  }
+  const parsed=validateSubmission(value,dayAt(now()),{anchors,ocr});
+  if(parsed.error){
+    if(!captionCandidate&&!looksLikeScore(value))return 'ignored';
+    return parsed.error.includes('30 días')?'denied':'unreadable';
+  }
+  try{return await apiResult(await send({action:'score',text:value,ocr,displayName:selected.displayName}))}catch{return 'failed'}
+}
+// A failed reaction must never rerun or undo a saved score.
+export async function processMessage(options,react){
+  const result=await ingest(options);
+  const emoji=reactionFor(result);
+  if(emoji)try{await react(options.msg.key,emoji)}catch{/* connection failure; score remains committed */}
+  return result;
 }
