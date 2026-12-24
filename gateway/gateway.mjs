@@ -1,0 +1,92 @@
+import makeWASocket,{DisconnectReason,useMultiFileAuthState,downloadMediaMessage} from '@whiskeysockets/baileys';
+import qrcode from 'qrcode-terminal';
+import pino from 'pino';
+import {createWorker} from 'tesseract.js';
+import {fileURLToPath} from 'node:url';
+import {resolve} from 'node:path';
+import {mkdir} from 'node:fs/promises';
+import {ingest,groupJid,selectMessage,MAX_IMAGE} from './core.mjs';
+import {reportTick} from '../lib/report.js';
+import {defaults} from '../lib/games.js';
+const discover=process.argv.includes('--discover'),identify=process.argv.includes('--identify');
+const groupId=process.env.WHATSAPP_GROUP_ID||'';
+const baseUrl=process.env.TOMMY_BASE_URL||'https://tommy-daily.vercel.app';
+const token=process.env.GATEWAY_TOKEN||'';
+const authDir=resolve(process.env.WHATSAPP_AUTH_DIR||'.wa-auth');
+const reports=process.env.ENABLE_REPORTS==='true';
+if(!discover&&!groupJid(groupId))throw Error('Set WHATSAPP_GROUP_ID to the exact test group identifier.');
+if(!discover&&!identify&&(!/^https:\/\//.test(baseUrl)||token.length<32))throw Error('Set HTTPS TOMMY_BASE_URL and GATEWAY_TOKEN (at least 32 characters).');
+const anchors=Object.fromEntries(Object.entries(defaults).map(([g,v])=>[g,{date:process.env[g.toUpperCase()+'_ANCHOR_DATE']||v.date,number:Number(process.env[g.toUpperCase()+'_ANCHOR_NUMBER']||v.number)}]));
+// Session files contain sensitive authentication material. Keep them private.
+await mkdir(authDir,{recursive:true,mode:0o700});
+const {state,saveCreds}=await useMultiFileAuthState(authDir);
+const logger=pino({level:'silent'});
+let active,connected=false,stopping=false,working=false,reportBusy=false,worker,queue=[],timer,reconnect,attempts=0;
+async function imageText(msg){
+  const bytes=await downloadMediaMessage(msg,'buffer',{}, {logger});
+  if(!Buffer.isBuffer(bytes)||bytes.length>MAX_IMAGE) return '';
+  if(!worker)worker=await createWorker('eng',1,{langPath:fileURLToPath(new URL('./node_modules/@tesseract.js-data/eng/4.0.0_best_int',import.meta.url)),cacheMethod:'none',gzip:true});
+  return (await worker.recognize(bytes)).data.text;
+}
+async function drain(){
+  if(working)return;working=true;
+  try{
+    while(queue.length&&!stopping){
+      const msg=queue.shift();
+      try{const result=await ingest({msg,groupId,baseUrl,token,readImage:imageText,anchors});if(result!=='ignored')console.log('Score:',result);}
+      catch{console.error('Score processing failed; resend the score if necessary.');}
+    }
+  }finally{working=false;}
+}
+async function connect(){
+  const socket=makeWASocket({auth:state,logger,markOnlineOnConnect:false,syncFullHistory:false,shouldSyncHistoryMessage:()=>false});
+  active=socket;
+  socket.ev.on('creds.update',saveCreds);
+  socket.ev.on('connection.update',async ({connection,qr,lastDisconnect})=>{
+    if(active!==socket||stopping)return;
+    if(qr){console.log('Scan ONLY with the dedicated WhatsApp SIM, in Linked devices. Never share this QR.');qrcode.generate(qr,{small:true});}
+    if(connection==='open'){
+      connected=true;attempts=0;
+      console.log('WhatsApp connected.');
+      if(discover){
+        try{const groups=await socket.groupFetchAllParticipating();console.log('Groups (private, local console only):');for(const g of Object.values(groups))console.log(g.subject,'|',g.id);}
+        catch{console.error('Unable to list groups.');}
+        // Discovery is read-only and exits after showing the list.
+        await stop();
+      }else if(identify)console.log('Identification mode. Send a message to the selected test group. Sender IDs are output locally only.');
+      else console.log('Listening to the configured group only. Automatic reports:',reports?'ON':'OFF');
+    }
+    if(connection==='close'){
+      connected=false;
+      const code=lastDisconnect?.error?.output?.statusCode;
+      if(code===DisconnectReason.loggedOut||code===DisconnectReason.connectionReplaced||code===DisconnectReason.badSession){console.error('Session ended or replaced. Review Linked devices before reconnecting.');await stop();return;}
+      if(stopping)return;
+      reconnect=setTimeout(()=>connect().catch(()=>stop()),Math.min(60000,1000*2**Math.min(attempts++,6)));
+    }
+  });
+  socket.ev.on('messages.upsert',({type,messages})=>{
+    if(active!==socket||!connected||stopping||discover||type!=='notify')return;
+    for(const msg of messages){
+      const selected=selectMessage(msg,groupId);
+      if(!selected)continue;
+      if(identify){console.log('Sender ID (private, local only):',selected.sender);continue;}
+      if(queue.length<100)queue.push(msg);
+    }
+    if(!identify)void drain();
+  });
+}
+async function stop(){
+  if(stopping)return;stopping=true;connected=false;clearTimeout(reconnect);clearInterval(timer);
+  queue=[];if(active)active.end(undefined);
+  if(worker)await worker.terminate().catch(()=>{});
+  process.exit(0);
+}
+process.once('SIGINT',stop);process.once('SIGTERM',stop);
+if(!discover&&!identify&&reports)timer=setInterval(async ()=>{
+  if(!connected||reportBusy||stopping)return;
+  reportBusy=true;
+  try{const result=await reportTick({baseUrl,token,groupId,sendText:async(id,text)=>{if(!connected||id!==groupId)throw Error('Disconnected');await active.sendMessage(id,{text});},fetcher:(url,options)=>fetch(url,{...options,signal:AbortSignal.timeout(10000)})});if(result==='sent')console.log('Daily report sent.');}
+  catch{console.error('Report failed. Check report state before retrying manually.');}
+  finally{reportBusy=false;}
+},1000);
+await connect();

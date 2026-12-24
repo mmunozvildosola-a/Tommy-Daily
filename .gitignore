@@ -11,3 +11,6 @@ public/ocr/core-LICENSE.txt
 
 public/ocr/eng.traineddata.gz
 preview/
+gateway/.wa-auth/
+gateway/.wa-auth*/
+gateway/.env

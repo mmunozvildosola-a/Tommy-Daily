@@ -1,0 +1,9 @@
+{
+  "name":"tommy-daily-gateway",
+  "private":true,
+  "type":"module",
+  "version":"0.1.0",
+  "engines":{"node":">=22"},
+  "scripts":{"start":"node --env-file-if-exists=.env gateway.mjs","discover":"node --env-file-if-exists=.env gateway.mjs --discover","test":"node --test"},
+  "dependencies":{"@whiskeysockets/baileys":"7.3.0","qrcode-terminal":"0.12.0","tesseract.js":"7.0.0","@tesseract.js-data/eng":"1.0.0","pino":"10.3.1"}
+}
