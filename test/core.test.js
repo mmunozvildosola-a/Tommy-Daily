@@ -65,7 +65,7 @@ test('report window follows Santiago summer and winter time',()=>{
 test('Spanish daily top three, ties included, native units',()=>{
   const rows=[{rank:1,name:'A',total:10},{rank:2,name:'B',total:9},{rank:3,name:'C',total:8},{rank:3,name:'D',total:8},{rank:5,name:'E',total:7}];
   const output=formatReport(day,{orbs:rows,magnitudle:[{rank:1,name:'F',total:124}]});
-  assert.match(output,/A — 10 orbes/);assert.match(output,/D — 8 orbes/);assert.doesNotMatch(output,/E —/);assert.match(output,/F — 124\/500/);
+  assert.ok(output.indexOf('*Krillion*')<output.indexOf('*Magnitudle – Size It Up*')&&output.indexOf('*Magnitudle – Size It Up*')<output.indexOf('*MapTap*')&&output.indexOf('*MapTap*')<output.indexOf('*Daily Orbs*'));assert.match(output,/A — 10 orbs/);assert.match(output,/D — 8 orbs/);assert.doesNotMatch(output,/E —/);assert.match(output,/F — 124\/500/);
 });
 test('worker claims, sends and acknowledges only within allowed time',async()=>{
   const calls=[], sent=[];

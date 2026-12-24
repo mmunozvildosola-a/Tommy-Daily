@@ -8,12 +8,12 @@ const icons={orbs:'✦',krillion:'≋',maptap:'◎',magnitudle:'↔'};
 const titles={orbs:'Daily Orbs',krillion:'Krillion',maptap:'MapTap',magnitudle:'Size It Up'};
 const format=n=>Number(n).toLocaleString('es-CL',{maximumFractionDigits:1});
 const periodLabel={daily:'Hoy',monthly:'Mes',yearly:'Año',alltime:'Histórico'};
-const unit=game=>game==='orbs'?'orbes':'pts';
-const displayScore=(game,n)=>format(n)+(game==='orbs'?' orbes':game==='magnitudle'?'/500':' pts');
+const unit=game=>game==='orbs'?'orbs':'pts';
+const displayScore=(game,n)=>format(n)+(game==='orbs'?' orbs':game==='magnitudle'?'/500':' pts');
 export default function Dashboard(){
   const [date,setDate]=useState('');
   const [period,setPeriod]=useState('monthly');
-  const [game,setGame]=useState('orbs');
+  const [game,setGame]=useState('krillion');
   const [remote,setRemote]=useState(null);
   const [listError,setListError]=useState('');
   const [revision,setRevision]=useState(0);
@@ -47,7 +47,7 @@ export default function Dashboard(){
     </header>
     <nav className="games" aria-label="Juegos">
       {Object.keys(games).map(g=><button key={g} className={'game '+g+(g===game?' active':'')} aria-pressed={g===game} onClick={()=>setGame(g)}>
-        <span className="gameicon" aria-hidden="true">{icons[g]}</span><span><b>{titles[g]}</b><small>{g==='orbs'?'Orbes':g==='magnitudle'?'De 500':'Puntos'}</small></span><span className="indicator" aria-hidden="true"/>
+        <span className="gameicon" aria-hidden="true">{icons[g]}</span><span><b>{titles[g]}</b><small>{g==='orbs'?'orbs':g==='magnitudle'?'De 500':'Puntos'}</small></span><span className="indicator" aria-hidden="true"/>
       </button>)}
     </nav>
     {listError&&<div className="error" role="alert">{listError}</div>}
