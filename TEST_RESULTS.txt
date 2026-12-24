@@ -1,0 +1,10 @@
+Tommy & Daily — 2026-12-24
+16 Node unit tests passed; Next.js production build passed.
+Embedded PostgreSQL test: score registration, duplicate/conflict protection,
+public alias IDs and opt-in visibility, denied direct access for anon/authenticated,
+persistent daily report schedule.
+Hosted Supabase: migration succeeded; confirmed RLS on three tables,
+direct SELECT denied to anon/authenticated, and all four RPCs restricted to service_role.
+Security advisor: informational RLS-without-policies notices (intentional).
+No production players or credentials seeded.
+Live WhatsApp send and Vercel deployment not yet tested.

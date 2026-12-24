@@ -1,0 +1,13 @@
+node_modules/
+.next/
+.env*
+!.env.example
+.vercel/
+npm-debug.log*
+
+public/ocr/worker.min.js*
+public/ocr/tesseract-core-lstm.wasm.js
+public/ocr/core-LICENSE.txt
+
+public/ocr/eng.traineddata.gz
+preview/

@@ -1,0 +1,6 @@
+English traineddata installed from @tesseract.js-data/eng 1.0.0,
+4.0.0_best_int/eng.traineddata.gz.
+Distribution: https://github.com/naptha/tessdata
+Original Tesseract traineddata: https://github.com/tesseract-ocr/tessdata_best
+Upstream traineddata is Apache License 2.0; see tessdata-LICENSE.txt.
+The npm package metadata declares MIT for its package code.

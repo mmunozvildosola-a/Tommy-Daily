@@ -1,0 +1,25 @@
+import {db,gatewayAuthorized,fail,body,tableFor,HttpError} from '../../../../lib/server.js';
+import {formatReport} from '../../../../lib/report.js';
+export const dynamic='force-dynamic';
+export async function POST(request){
+  try{
+    if(!gatewayAuthorized(request))throw new HttpError(401,'No autorizado.');
+    const input=await body(request);
+    if(!process.env.WHATSAPP_GROUP_ID||input?.groupId!==process.env.WHATSAPP_GROUP_ID)throw new HttpError(403,'Grupo no autorizado.');
+    const client=db();
+    if(input.action==='ack'){
+      if(typeof input.claimId!=='string'||!/^[0-9a-f-]{36}$/i.test(input.claimId))throw new HttpError(400,'Identificador no válido.');
+      const {data,error}=await client.rpc('ack_daily_report',{p_claim:input.claimId});
+      if(error)throw error;
+      if(!data)throw new HttpError(404,'Reporte no encontrado.');
+      return Response.json({status:'sent'});
+    }
+    if(input.action!=='claim')throw new HttpError(400,'Acción no válida.');
+    const {data,error}=await client.rpc('claim_daily_report');
+    if(error)throw error;
+    const claim=data?.[0];
+    if(!claim)return Response.json({status:'pending'});
+    const tables=await tableFor(client,'daily',claim.report_date);
+    return Response.json({claimId:claim.claim_id,date:claim.report_date,text:formatReport(claim.report_date,tables)});
+  }catch(e){return fail(e)}
+}
