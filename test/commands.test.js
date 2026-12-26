@@ -12,15 +12,16 @@ test('help documents all available commands and web points to public dashboard',
  assert.match(await commandReply({command:'web'}),/https:\/\/tommy-daily\.vercel\.app/);
 });
 test('monthly and yearly show all rankings while daily remains top three',()=>{
- for(const p of ['monthly','yearly'])assert.match(formatLeaderboard(date,p,leaderboard),/4\. Cuatro — 7 orbs/);
+ for(const p of ['monthly','yearly'])assert.match(formatLeaderboard(date,p,leaderboard),/4\. Cuatro — 7 pts/);
  assert.doesNotMatch(formatLeaderboard(date,'daily',leaderboard),/Cuatro/);
  assert.match(formatLeaderboard(date,'daily',leaderboard),/Mi Alias — 19 orbs/);
 });
 test('stats includes only the exact player and native units, records show single-game highs',()=>{
  const out=formatStats({name:'Mi Alias',public_id:'mine'},scopes);
  assert.doesNotMatch(out,/Otro|other|Cuatro|mine/);
- assert.match(out,/19 orbs · 2 partidas · prom\. 9,5 · mejor 10/);
- assert.match(out,/Histórico:/);
+ assert.match(out,/Mes: 2 partidas · Avg 9,5 · mejor 10/);
+ assert.match(out,/Año: 2 partidas · Avg 9,5 · mejor 10/);
+ assert.doesNotMatch(out,/Histórico:|#1|19 orbs|prom\./);
  const r=formatRecords(scopes);
  assert.match(r,/Mes: 12 orbs — Otro/);
  assert.doesNotMatch(r,/19 orbs/);

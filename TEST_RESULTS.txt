@@ -22,3 +22,8 @@ Reaction mapping tested with mocked gateway/API; live WhatsApp reactions pending
 Commands update: 32 unit tests passed, covering all seven read-only commands,
 group/auth validation, identity lookup, score/report invariants and native units.
 Live WhatsApp command replies require local gateway update and verification.
+
+League update: 34 unit tests passed, Next.js production build passed.
+Embedded PostgreSQL verified league points against JS, original statistics and restricted RPC permissions.
+Live SQL migration applied and independently verified: 8470 December league points,
+zero mismatched native statistics, execute restricted to service_role.

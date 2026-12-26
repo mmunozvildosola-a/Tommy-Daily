@@ -3,7 +3,7 @@
 Clasificación pública en español para Daily Orbs, Krillion, MapTap y Magnitudle (Size It Up). Next.js + Supabase + Vercel, sin unificar puntajes.
 
 ## Funciones
-- Tablas independientes diarias, mensuales, anuales e históricas por puntaje acumulado. Récord individual del mes, año e histórico, partidas y promedio informativos.
+- Tablas independientes: diaria e histórica por puntaje original acumulado, mensual y anual por puntos de liga. Récord individual del mes, año e histórico, partidas y promedio informativos.
 - Orbs: solo orbes ganados (0–12), sin corazones perdidos. Krillion y MapTap: puntaje original. Size It Up: 0–500. Connections excluido.
 - Un resultado por jugador, juego y fecha/puzzle. Duplicado idéntico no se repite; conflicto no sobrescribe el original.
 - Texto compartido u OCR local en el gateway de WhatsApp. Solo se persiste puntaje y metadatos, no el mensaje o imagen.
@@ -44,4 +44,7 @@ Aplica `supabase/whatsapp_registration.sql` después del esquema inicial. En el 
 - Sin reacción a conversaciones normales ni imágenes que no se puedan identificar como resultados.
 
 ## Comandos del grupo
-`!help`, `!daily` (top 3), `!monthly` y `!yearly` (clasificaciones completas), `!stats` (estadísticas propias del mes, año e histórico), `!records` (récords de esos tres períodos) y `!web` (dashboard). Los comandos responden en el grupo autorizado, sin modificar puntajes ni crear perfiles. !stats solo resuelve la identidad privada del remitente; si no está vinculado, pide registro o ayuda del administrador. No altera el reporte automático. Los comandos de registro siguen reaccionando con ✅ al completarse.
+`!help`, `!daily` (top 3), `!monthly` y `!yearly` (clasificaciones completas), `!stats` (estadísticas propias del mes y año), `!records` (récords de esos tres períodos) y `!web` (dashboard). Los comandos responden en el grupo autorizado, sin modificar puntajes ni crear perfiles. !stats solo resuelve la identidad privada del remitente; si no está vinculado, pide registro o ayuda del administrador. No altera el reporte automático. Los comandos de registro siguen reaccionando con ✅ al completarse.
+
+## Puntos de liga
+Las clasificaciones mensuales y anuales suman 10 puntos por partida válida y 10 por cada jugador con puntaje original estrictamente inferior en el mismo juego y fecha de Santiago. Los empates no cuentan como victorias; jugar solo da 10 puntos. Los resultados históricos se recalculan sin modificarlos. Los registros diarios y el acumulado histórico conservan los puntajes originales. Promedio, mejor puntaje y récords siempre usan la escala original. `!stats` muestra solo mes y año, partidas, Avg y mejor puntaje. Aplica `supabase/league_points.sql` al proyecto existente antes de desplegar; agrega una función de lectura exclusiva del servidor y no modifica datos.

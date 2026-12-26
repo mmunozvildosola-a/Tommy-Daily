@@ -19,7 +19,7 @@ test('reject unrecognized results, invalid scores, future dates, very late resul
 test('ties use total only, stats independent',()=>{
   const rows=[{player:'a',name:'A',game:'orbs',date:'2026-12-23',score:3},{player:'a',name:'A',game:'orbs',date:day,score:7},{player:'b',name:'B',game:'orbs',date:day,score:10},{player:'c',name:'C',game:'orbs',date:'2025-12-24',score:12}];
   const m=summarize(rows,'monthly',day);
-  assert.deepEqual(m.orbs.map(r=>[r.rank,r.total,r.average,r.best]),[[1,10,5,7],[1,10,10,10]]);
+  assert.deepEqual(m.orbs.map(r=>[r.rank,r.total,r.average,r.best]),[[1,20,5,7],[1,20,10,10]]);
   assert.equal(groupRecords(m).orbs.best,10);
   assert.deepEqual(groupRecords(m).orbs.players,['B']);
   assert.equal(summarize(rows,'alltime',day).orbs[0].name,'C');
@@ -83,4 +83,21 @@ test('public aggregation maps only public identifiers',async()=>{
 test('report endpoint rejects absent credentials',async()=>{
   const res=await reportRoute(new Request('https://example.test',{method:'POST',body:'{}'}));
   assert.equal(res.status,401);
+});
+
+test('league points: strict wins per game and day, ties, zero and solo scores',()=>{
+ const row=(player,score,date=day,game='orbs')=>({player,name:player,game,date,score});
+ const rows=[row('a',12),row('b',8),row('c',8),row('d',0),row('a',0,'2026-12-23'),row('b',100,day,'krillion'),row('c',12,'2026-11-30')];
+ const month=summarize(rows,'monthly',day);
+ assert.deepEqual(month.orbs.map(r=>[r.name,r.total,r.rank,r.played,r.average,r.best]),[['a',50,1,2,6,12],['b',20,2,1,8,8],['c',20,2,1,8,8],['d',10,4,1,0,0]]);
+ assert.equal(month.krillion[0].total,10);
+ assert.equal(summarize(rows,'yearly',day).orbs.find(r=>r.name==='c').total,30);
+ assert.equal(summarize(rows,'daily',day).orbs[0].total,12);
+ assert.equal(summarize(rows,'alltime',day).orbs[0].total,20);
+});
+test('server uses league RPC only for monthly and yearly aggregates',async()=>{
+ const calls=[];
+ const c={rpc:async(name,args)=>{calls.push([name,args]);return {data:[]}}};
+ for(const period of ['daily','monthly','yearly','alltime'])await tableFor(c,period,day);
+ assert.deepEqual(calls.map(x=>x[0]),['leaderboard_rows','league_leaderboard_rows','league_leaderboard_rows','leaderboard_rows']);
 });
