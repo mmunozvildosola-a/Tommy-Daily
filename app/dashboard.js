@@ -42,6 +42,7 @@ export default function Dashboard(){
     <header className="top">
       <div className="brand"><span className="brandmark" aria-hidden="true"><i/><i/><i/><i/></span><h1>Daily Bois</h1></div>
       <div className="header-right">
+        <a className="score-boost" href="/get-good" lang="en">Increase your scores for only $0.99!</a>
         {demo&&<span className="pill">Demo · datos ficticios</span>}
         <span className="date">{date?new Date(date+'T12:00:00Z').toLocaleDateString('es-CL',{weekday:'long',month:'long',day:'numeric',year:'numeric',timeZone:'UTC'}):'Cargando…'}</span>
       </div>
