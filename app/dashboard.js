@@ -42,7 +42,6 @@ export default function Dashboard(){
     <header className="top">
       <div className="brand"><BrandMark/><h1>Daily Bois</h1></div>
       <div className="header-right">
-        <a className="score-boost" href="/get-good" lang="en">Increase your scores for only $0.99!</a>
         {demo&&<span className="pill">Demo · datos ficticios</span>}
         <span className="date">{date?new Date(date+'T12:00:00Z').toLocaleDateString('es-CL',{weekday:'long',month:'long',day:'numeric',year:'numeric',timeZone:'UTC'}):'Cargando…'}</span>
       </div>
@@ -74,6 +73,6 @@ export default function Dashboard(){
       <div className="recordhead"><h3>Récords</h3></div>
       <div className="records">{['monthly','yearly','alltime'].map(p=>{const r=records[p]?.[game];return <div key={p} className="record"><small>{p==='monthly'?'Este mes':p==='yearly'?'Este año':'Histórico'}</small><strong>{r?.best==null?'—':displayScore(game,r.best)}</strong><span>{r?.players?.join(', ')||'Sin resultados'}</span></div>})}</div>
     </section>
-    <footer>Daily Bois <span>·</span> Hora de Chile</footer>
+    <footer className="dashboard-footer"><div>Daily Bois <span>·</span> Hora de Chile</div><a className="score-boost" href="/get-good" lang="en">Increase your scores for only $0.99!</a></footer>
   </main>
 }

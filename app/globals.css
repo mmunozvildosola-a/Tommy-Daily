@@ -35,10 +35,11 @@ button:disabled{opacity:.5;cursor:wait}button:focus-visible{outline:2px solid va
 @media(max-width:550px){.profileheading{margin-top:22px}.profileavatar{width:46px;height:46px;font-size:24px}.profilemetrics small{line-height:1.3}.profilemetrics strong{font-size:21px}.backlink{font-size:12px}.chartbox{padding:3px}.profileblock{margin-top:20px;padding-top:15px}}
 .continent-extremes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:20px}.continent-extremes>div{padding:13px;background:var(--raised);border-radius:9px;display:grid;gap:5px}.continent-extremes small{color:var(--muted);font-size:12px}.continent-extremes b{overflow-wrap:anywhere;font-size:15px}.continent-extremes span{color:var(--accent);font-size:14px}
 
-.score-boost{display:inline-block;text-align:center;background:#ff941c;color:#171a19;font-size:13px;font-weight:700;padding:10px 15px;border-radius:8px;text-decoration:none;line-height:1.25;max-width:100%}
-.score-boost:hover{background:#ffae52}.score-boost:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.score-boost{display:inline-block;text-align:center;background:var(--accent);color:#171a19;font-size:13px;font-weight:700;padding:10px 15px;border-radius:8px;text-decoration:none;line-height:1.25;max-width:100%}
+.score-boost:hover{filter:brightness(1.12)}.score-boost:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 .get-good-page{position:fixed;inset:0;max-width:none;margin:0;padding:0;display:grid;place-items:center;background:#fff;color:#000;color-scheme:light;font-family:"Comic Sans MS","Comic Sans","Chalkboard SE",cursive;font-size:32px;font-weight:400;text-align:center}
-@media(max-width:550px){.score-boost{font-size:11px;max-width:155px;padding:7px 8px}.top:has(.score-boost){min-height:94px}.header-right:has(.score-boost){min-width:0}}
+.dashboard-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.dashboard-footer .score-boost{margin-left:auto}.theme-orbs .score-boost{background:linear-gradient(100deg,var(--orange),var(--green),var(--blue),var(--purple))}
+@media(max-width:550px){.score-boost{font-size:11px;max-width:180px;padding:7px 8px}}
 .orb-color-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.orb-color-stat{background:var(--raised);padding:14px;border-radius:9px;min-width:0}.orb-color-label{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--muted)}.orb-color-label i{height:12px;width:12px;border-radius:50%;background:var(--orb-color);flex:none}.orb-color-stat strong{display:block;margin:8px 0;font-size:24px;color:var(--orb-color)}.orb-color-stat strong small{font-size:12px;font-weight:400;color:var(--muted)}.orb-color-stat .track i{background:var(--orb-color)}
 
 /* One coherent set of small, original game marks. */
