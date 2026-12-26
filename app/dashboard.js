@@ -5,11 +5,21 @@ import {periods,summarize,groupRecords,isLeaguePeriod} from '../lib/rank.js';
 import {demoResults} from '../lib/demo.js';
 const demo=!process.env.NEXT_PUBLIC_SUPABASE_URL&&!process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 import {BrandMark,GameIcon} from './game-icons.js';
+import {defaultSort,toggleSort,sortLeaderboard} from '../lib/table-sort.js';
 const titles={orbs:'Daily Orbs',krillion:'Krillion',maptap:'MapTap',magnitudle:'Size It Up'};
 const format=n=>Number(n).toLocaleString('es-CL',{maximumFractionDigits:1});
 const periodLabel={daily:'Hoy',monthly:'Mes',yearly:'Año',alltime:'Histórico'};
 const unit=game=>game==='orbs'?'orbs':'pts';
 const displayScore=(game,n)=>format(n)+(game==='orbs'?' orbs':game==='magnitudle'?'/500':' pts');
+function SortHeader({column,label,description=label,sort,onSort}){
+  const active=sort.key===column;
+  const direction=active?sort.direction:null;
+  return <th scope="col" aria-sort={active?(direction==='asc'?'ascending':'descending'):undefined}>
+    <button type="button" className={'sort-header'+(active?' sort-active':'')} onClick={()=>onSort(column)} aria-label={'Ordenar por '+description} title={'Ordenar por '+description}>
+      <span>{label}</span><span className="sort-arrow" aria-hidden="true">{direction==='asc'?'↑':direction==='desc'?'↓':'↕'}</span>
+    </button>
+  </th>;
+}
 export default function Dashboard(){
   const [date,setDate]=useState('');
   const [period,setPeriod]=useState('daily');
@@ -17,6 +27,8 @@ export default function Dashboard(){
   const [remote,setRemote]=useState(null);
   const [listError,setListError]=useState('');
   const [revision,setRevision]=useState(0);
+  const [sort,setSort]=useState(defaultSort);
+  const onSort=column=>setSort(current=>toggleSort(current,column));
   useEffect(()=>{setDate(dayAt());},[]);
   useEffect(()=>{
     if(demo)return;
@@ -35,6 +47,7 @@ export default function Dashboard(){
   },[period,date]);
   const data=demo?demoData:remote;
   const board=data?.tables?.[game]||[];
+  const sortedBoard=sortLeaderboard(board,sort);
   const records=data?.records||{};
   const best=records.monthly?.[game]?.best;
   const league=isLeaguePeriod(period);
@@ -48,7 +61,7 @@ export default function Dashboard(){
       </div>
     </header>
     <nav className="games" aria-label="Juegos">
-      {Object.keys(games).map(g=><button key={g} className={'game '+g+(g===game?' active':'')} aria-pressed={g===game} onClick={()=>setGame(g)}>
+      {Object.keys(games).map(g=><button key={g} className={'game '+g+(g===game?' active':'')} aria-pressed={g===game} onClick={()=>{setGame(g);setSort(defaultSort);}}>
         <GameIcon game={g}/><span><b>{titles[g]}</b><small>{g==='orbs'?'orbs':g==='magnitudle'?'De 500':'Puntos'}</small></span><span className="indicator" aria-hidden="true"/>
       </button>)}
     </nav>
@@ -57,7 +70,7 @@ export default function Dashboard(){
       <div className="sectionhead">
         <h2><span className="sectiondot" aria-hidden="true"/>{titles[game]}</h2>
         <div className="sectioncontrols">
-          <div className="periods" aria-label="Período">{periods.map(p=><button key={p} aria-pressed={period===p} className={period===p?'selected':''} onClick={()=>setPeriod(p)}>{periodLabel[p]}</button>)}</div>
+          <div className="periods" aria-label="Período">{periods.map(p=><button key={p} aria-pressed={period===p} className={period===p?'selected':''} onClick={()=>{setPeriod(p);setSort(defaultSort);}}>{periodLabel[p]}</button>)}</div>
           <button className="refresh" aria-label="Actualizar clasificación" title="Actualizar clasificación" onClick={()=>setRevision(n=>n+1)} disabled={!demo&&!remote&&!listError}>↻</button>
         </div>
       </div>
@@ -67,8 +80,13 @@ export default function Dashboard(){
         <div><small>Récord mensual</small><strong>{best==null?'—':format(best)}</strong><span>{unit(game)}</span></div>
       </div>
       <div className="tablewrap"><table>
-        <thead><tr><th>Pos.</th><th>Jugador</th>{historical?<><th title="Primeros lugares" aria-label="Primeros lugares">🥇</th><th title="Podios" aria-label="Podios">🏅</th></>:<th>{league?'Pts liga':'Total ('+unit(game)+')'}</th>}{period!=='daily'&&<><th>Partidas</th><th>Prom.</th><th>Mejor</th></>}</tr></thead>
-        <tbody>{board.map(r=><tr key={r.id}><td><span className={'rank rank'+r.rank}>{r.rank===1?'🥇':r.rank===2?'🥈':r.rank===3?'🥉':String(r.rank).padStart(2,'0')}</span></td><td><div className="player"><span className="avatar" aria-hidden="true">{[...r.name][0].toUpperCase()}</span>{demo?<span>{r.name}</span>:<a className="playerlink" href={'/player/'+encodeURIComponent(r.id)+'?game='+game}>{r.name}</a>}</div></td>{historical?<><td className="score"><strong>{format(r.victories)}</strong></td><td>{format(r.podiums)}</td></>:<td className="score"><strong>{format(r.total)}</strong></td>}{period!=='daily'&&<><td>{r.played}</td><td>{format(r.average)}</td><td>{format(r.best)}</td></>}</tr>)}</tbody>
+        <thead><tr>
+          <SortHeader column="rank" label="Pos." description="posición" sort={sort} onSort={onSort}/>
+          <SortHeader column="name" label="Jugador" description="jugador" sort={sort} onSort={onSort}/>
+          {historical?<><SortHeader column="victories" label="🥇" description="primeros lugares" sort={sort} onSort={onSort}/><SortHeader column="podiums" label="🏅" description="podios" sort={sort} onSort={onSort}/></>:<SortHeader column="total" label={league?'Pts liga':'Total ('+unit(game)+')'} description={league?'puntos de liga':'puntaje total'} sort={sort} onSort={onSort}/>}
+          {period!=='daily'&&<><SortHeader column="played" label="Partidas" description="partidas" sort={sort} onSort={onSort}/><SortHeader column="average" label="Prom." description="promedio" sort={sort} onSort={onSort}/><SortHeader column="best" label="Mejor" description="mejor puntaje" sort={sort} onSort={onSort}/></>}
+        </tr></thead>
+        <tbody>{sortedBoard.map(r=><tr key={r.id}><td><span className={'rank rank'+r.rank}>{r.rank===1?'🥇':r.rank===2?'🥈':r.rank===3?'🥉':String(r.rank).padStart(2,'0')}</span></td><td><div className="player"><span className="avatar" aria-hidden="true">{[...r.name][0].toUpperCase()}</span>{demo?<span>{r.name}</span>:<a className="playerlink" href={'/player/'+encodeURIComponent(r.id)+'?game='+game}>{r.name}</a>}</div></td>{historical?<><td className="score"><strong>{format(r.victories)}</strong></td><td>{format(r.podiums)}</td></>:<td className="score"><strong>{format(r.total)}</strong></td>}{period!=='daily'&&<><td>{r.played}</td><td>{format(r.average)}</td><td>{format(r.best)}</td></>}</tr>)}</tbody>
       </table>{!board.length&&<div className="empty">{!data&&!listError?'Cargando clasificación…':'Aún no hay resultados en este período.'}</div>}</div>
       <p className="footnote">{historical?'🥇 Primeros lugares · 🏅 Podios. Desempate por podios; partidas con al menos un rival, empates comparten posición.':league?'10 pts por jugar + 10 por cada jugador superado ese día. Empates no suman puntos extra. Prom. y mejor muestran puntajes originales.':'Clasificación por puntaje original acumulado. El promedio y el mejor puntaje son informativos.'}</p>
       <div className="recordhead"><h3>Récords</h3></div>
