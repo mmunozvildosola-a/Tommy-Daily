@@ -2,7 +2,7 @@
 import {useEffect,useState} from 'react';
 import {games,shift} from '../../../lib/games.js';
 const titles={krillion:'Krillion',magnitudle:'Size It Up',maptap:'MapTap',orbs:'Daily Orbs'};
-const icons={orbs:'✦',krillion:'≋',maptap:'◎',magnitudle:'↔'};
+import {BrandMark,GameIcon} from '../../game-icons.js';
 const continentNames={Africa:'África',Asia:'Asia',Europe:'Europa','North America':'Norteamérica','South America':'Sudamérica',Oceania:'Oceanía',Antarctica:'Antártida'};
 const months={monthly:'Mes',yearly:'Año',alltime:'Histórico'};
 const fmt=n=>n==null?'—':Number(n).toLocaleString('es-CL',{maximumFractionDigits:1});
@@ -36,11 +36,11 @@ export default function PlayerProfile({id,initialGame}){
  useEffect(()=>{let live=true;fetch('/api/player/'+encodeURIComponent(id),{cache:'no-store'}).then(async r=>{const x=await r.json();if(!r.ok)throw Error(x.error);if(live)setData(x)}).catch(e=>{if(live)setError(e.message)});return()=>{live=false}},[id]);
  const overview=data?.periods?.alltime?.summary,s=data?.periods?.[period]?.games?.[game],comparison=s?.headToHead.find(p=>p.id===opponent)||s?.headToHead[0];
  return <main className={'theme-'+game}>
-  <header className="top"><a className="brand brandlink" href="/"><span className="brandmark" aria-hidden="true"><i/><i/><i/><i/></span><h1>Daily Bois</h1></a><a className="backlink" href="/">← Clasificación</a></header>
+  <header className="top"><a className="brand brandlink" href="/"><BrandMark/><h1>Daily Bois</h1></a><a className="backlink" href="/">← Clasificación</a></header>
   {error?<div className="error" role="alert">{error}</div>:!data?<p className="empty">Cargando estadísticas…</p>:<>
    <div className="profileheading"><div className="profileavatar">{[...data.player.name][0]?.toUpperCase()}</div><div><h2>{data.player.name}</h2><p>Resumen histórico</p></div></div>
    <div className="metrics profilemetrics"><Stat label="Partidas" value={fmt(overview.played)}/><Stat label="Victorias" value={fmt(overview.victories)}/><Stat label="Podios" value={fmt(overview.podiums)}/><Stat label="Racha actual" value={fmt(overview.current)} unit="días"/><Stat label="Mayor racha" value={fmt(overview.longest)} unit="días"/><Stat label="Participación" value={pct(overview.participation)}/></div>
-   <nav className="games" aria-label="Juegos">{Object.keys(games).map(g=><button key={g} className={'game '+g+(g===game?' active':'')} aria-pressed={g===game} onClick={()=>{setGame(g);setOpponent('')}}><span className="gameicon">{icons[g]}</span><b>{titles[g]}</b><span className="indicator"/></button>)}</nav>
+   <nav className="games" aria-label="Juegos">{Object.keys(games).map(g=><button key={g} className={'game '+g+(g===game?' active':'')} aria-pressed={g===game} onClick={()=>{setGame(g);setOpponent('')}}><GameIcon game={g}/><b>{titles[g]}</b><span className="indicator"/></button>)}</nav>
    <section className="panel profilepanel"><div className="sectionhead"><h2><span className="sectiondot"/>{titles[game]}</h2><div className="periods" aria-label="Período">{Object.keys(months).map(p=><button key={p} className={p===period?'selected':''} aria-pressed={p===period} onClick={()=>{setPeriod(p);setOpponent('')}}>{months[p]}</button>)}</div></div>
     <div className="metrics profilemetrics"><Stat label="Partidas" value={fmt(s.played)}/><Stat label="Avg" value={fmt(s.average)}/><Stat label="PB" value={fmt(s.best)}/><Stat label="Win rate" value={pct(s.winRate)}/><Stat label="Podios" value={pct(s.podiumRate)}/><Stat label="Pts liga / partida" value={fmt(s.leagueEfficiency)}/><Stat label="Racha actual" value={fmt(s.current)} unit="días"/><Stat label="Mayor racha" value={fmt(s.longest)} unit="días"/><Stat label="Participación" value={pct(s.participation)}/></div>
     <p className="footnote">Tasas de victoria y podio: días con al menos un rival; los empates comparten posición. Participación histórica desde la primera partida registrada.</p>

@@ -4,7 +4,7 @@ import {dayAt,games,validDate} from '../lib/games.js';
 import {periods,summarize,groupRecords,isLeaguePeriod} from '../lib/rank.js';
 import {demoResults} from '../lib/demo.js';
 const demo=!process.env.NEXT_PUBLIC_SUPABASE_URL&&!process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-const icons={orbs:'✦',krillion:'≋',maptap:'◎',magnitudle:'↔'};
+import {BrandMark,GameIcon} from './game-icons.js';
 const titles={orbs:'Daily Orbs',krillion:'Krillion',maptap:'MapTap',magnitudle:'Size It Up'};
 const format=n=>Number(n).toLocaleString('es-CL',{maximumFractionDigits:1});
 const periodLabel={daily:'Hoy',monthly:'Mes',yearly:'Año',alltime:'Histórico'};
@@ -40,7 +40,7 @@ export default function Dashboard(){
   const league=isLeaguePeriod(period);
   return <main className={'theme-'+game}>
     <header className="top">
-      <div className="brand"><span className="brandmark" aria-hidden="true"><i/><i/><i/><i/></span><h1>Daily Bois</h1></div>
+      <div className="brand"><BrandMark/><h1>Daily Bois</h1></div>
       <div className="header-right">
         <a className="score-boost" href="/get-good" lang="en">Increase your scores for only $0.99!</a>
         {demo&&<span className="pill">Demo · datos ficticios</span>}
@@ -49,7 +49,7 @@ export default function Dashboard(){
     </header>
     <nav className="games" aria-label="Juegos">
       {Object.keys(games).map(g=><button key={g} className={'game '+g+(g===game?' active':'')} aria-pressed={g===game} onClick={()=>setGame(g)}>
-        <span className="gameicon" aria-hidden="true">{icons[g]}</span><span><b>{titles[g]}</b><small>{g==='orbs'?'orbs':g==='magnitudle'?'De 500':'Puntos'}</small></span><span className="indicator" aria-hidden="true"/>
+        <GameIcon game={g}/><span><b>{titles[g]}</b><small>{g==='orbs'?'orbs':g==='magnitudle'?'De 500':'Puntos'}</small></span><span className="indicator" aria-hidden="true"/>
       </button>)}
     </nav>
     {listError&&<div className="error" role="alert">{listError}</div>}
