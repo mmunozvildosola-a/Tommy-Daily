@@ -19,8 +19,8 @@ test('monthly and yearly show all rankings while daily remains top three',()=>{
 test('stats includes only the exact player and native units, records show single-game highs',()=>{
  const out=formatStats({name:'Mi Alias',public_id:'mine'},scopes);
  assert.doesNotMatch(out,/Otro|other|Cuatro|mine/);
- assert.match(out,/Mes: 2 partidas · Avg 9,5 · mejor 10/);
- assert.match(out,/Año: 2 partidas · Avg 9,5 · mejor 10/);
+ assert.match(out,/Mes: 2 Games · Avg 9,5 · PB 10/);
+ assert.match(out,/Año: 2 Games · Avg 9,5 · PB 10/);
  assert.doesNotMatch(out,/Histórico:|#1|19 orbs|prom\./);
  const r=formatRecords(scopes);
  assert.match(r,/Mes: 12 orbs — Otro/);
