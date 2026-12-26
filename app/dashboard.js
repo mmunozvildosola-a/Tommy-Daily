@@ -38,6 +38,7 @@ export default function Dashboard(){
   const records=data?.records||{};
   const best=records.monthly?.[game]?.best;
   const league=isLeaguePeriod(period);
+  const historical=period==='alltime';
   return <main className={'theme-'+game}>
     <header className="top">
       <div className="brand"><BrandMark/><h1>Daily Bois</h1></div>
@@ -66,10 +67,10 @@ export default function Dashboard(){
         <div><small>Récord mensual</small><strong>{best==null?'—':format(best)}</strong><span>{unit(game)}</span></div>
       </div>
       <div className="tablewrap"><table>
-        <thead><tr><th>Pos.</th><th>Jugador</th><th>{league?'Pts liga':'Total ('+unit(game)+')'}</th>{period!=='daily'&&<><th>Partidas</th><th>Prom.</th><th>Mejor</th></>}</tr></thead>
-        <tbody>{board.map(r=><tr key={r.id}><td><span className={'rank rank'+r.rank}>{r.rank===1?'🥇':r.rank===2?'🥈':r.rank===3?'🥉':String(r.rank).padStart(2,'0')}</span></td><td><div className="player"><span className="avatar" aria-hidden="true">{[...r.name][0].toUpperCase()}</span>{demo?<span>{r.name}</span>:<a className="playerlink" href={'/player/'+encodeURIComponent(r.id)+'?game='+game}>{r.name}</a>}</div></td><td className="score"><strong>{format(r.total)}</strong></td>{period!=='daily'&&<><td>{r.played}</td><td>{format(r.average)}</td><td>{format(r.best)}</td></>}</tr>)}</tbody>
+        <thead><tr><th>Pos.</th><th>Jugador</th>{historical?<><th title="Primeros lugares" aria-label="Primeros lugares">🥇</th><th title="Podios" aria-label="Podios">🏅</th></>:<th>{league?'Pts liga':'Total ('+unit(game)+')'}</th>}{period!=='daily'&&<><th>Partidas</th><th>Prom.</th><th>Mejor</th></>}</tr></thead>
+        <tbody>{board.map(r=><tr key={r.id}><td><span className={'rank rank'+r.rank}>{r.rank===1?'🥇':r.rank===2?'🥈':r.rank===3?'🥉':String(r.rank).padStart(2,'0')}</span></td><td><div className="player"><span className="avatar" aria-hidden="true">{[...r.name][0].toUpperCase()}</span>{demo?<span>{r.name}</span>:<a className="playerlink" href={'/player/'+encodeURIComponent(r.id)+'?game='+game}>{r.name}</a>}</div></td>{historical?<><td className="score"><strong>{format(r.victories)}</strong></td><td>{format(r.podiums)}</td></>:<td className="score"><strong>{format(r.total)}</strong></td>}{period!=='daily'&&<><td>{r.played}</td><td>{format(r.average)}</td><td>{format(r.best)}</td></>}</tr>)}</tbody>
       </table>{!board.length&&<div className="empty">{!data&&!listError?'Cargando clasificación…':'Aún no hay resultados en este período.'}</div>}</div>
-      <p className="footnote">{league?'10 pts por jugar + 10 por cada jugador superado ese día. Empates no suman puntos extra. Prom. y mejor muestran puntajes originales.':'Clasificación por puntaje original acumulado. El promedio y el mejor puntaje son informativos.'}</p>
+      <p className="footnote">{historical?'🥇 Primeros lugares · 🏅 Podios. Desempate por podios; partidas con al menos un rival, empates comparten posición.':league?'10 pts por jugar + 10 por cada jugador superado ese día. Empates no suman puntos extra. Prom. y mejor muestran puntajes originales.':'Clasificación por puntaje original acumulado. El promedio y el mejor puntaje son informativos.'}</p>
       <div className="recordhead"><h3>Récords</h3></div>
       <div className="records">{['monthly','yearly','alltime'].map(p=>{const r=records[p]?.[game];return <div key={p} className="record"><small>{p==='monthly'?'Este mes':p==='yearly'?'Este año':'Histórico'}</small><strong>{r?.best==null?'—':displayScore(game,r.best)}</strong><span>{r?.players?.join(', ')||'Sin resultados'}</span></div>})}</div>
     </section>

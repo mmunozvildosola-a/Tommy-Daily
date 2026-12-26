@@ -22,7 +22,7 @@ test('ties use total only, stats independent',()=>{
   assert.deepEqual(m.orbs.map(r=>[r.rank,r.total,r.average,r.best]),[[1,20,5,7],[1,20,10,10]]);
   assert.equal(groupRecords(m).orbs.best,10);
   assert.deepEqual(groupRecords(m).orbs.players,['B']);
-  assert.equal(summarize(rows,'alltime',day).orbs[0].name,'C');
+  assert.equal(summarize(rows,'alltime',day).orbs[0].name,'B');
 });
 test('duplicates and conflicts preserve original',()=>{
   const score=parse(samples(day).orbs,{today:day})[0];
@@ -93,13 +93,13 @@ test('league points: strict wins per game and day, ties, zero and solo scores',(
  assert.equal(month.krillion[0].total,10);
  assert.equal(summarize(rows,'yearly',day).orbs.find(r=>r.name==='c').total,30);
  assert.equal(summarize(rows,'daily',day).orbs[0].total,12);
- assert.equal(summarize(rows,'alltime',day).orbs[0].total,20);
+ assert.equal(summarize(rows,'alltime',day).orbs.find(r=>r.name==='c').total,20);
 });
 test('server uses league RPC only for monthly and yearly aggregates',async()=>{
  const calls=[];
  const c={rpc:async(name,args)=>{calls.push([name,args]);return {data:[]}}};
  for(const period of ['daily','monthly','yearly','alltime'])await tableFor(c,period,day);
- assert.deepEqual(calls.map(x=>x[0]),['leaderboard_rows','league_leaderboard_rows','league_leaderboard_rows','leaderboard_rows']);
+ assert.deepEqual(calls.map(x=>x[0]),['leaderboard_rows','league_leaderboard_rows','league_leaderboard_rows','historical_leaderboard_rows']);
 });
 
 test('native DailyOrbs emoji shares count only circles, validate both dates and ignore hearts/trophies',()=>{
@@ -109,4 +109,16 @@ test('native DailyOrbs emoji shares count only circles, validate both dates and 
  assert.ok(validateSubmission(share.replace('🟠🟠','🟠🟠🟠🟠'),'2026-12-26').error);
  assert.ok(validateSubmission('Daily Orbs','2026-12-26').error);
  assert.equal(validateSubmission('Daily Orbs\nFriday, December 25th, 2026\n7 orbs earned','2026-12-26',{ocr:true}).score.score,7);
+});
+
+test('historical ranks by first places then podiums, not cumulative score; shared ranks and solo excluded',()=>{
+ const row=(player,score,date=day)=>({player,name:player,game:'krillion',date,score});
+ const rows=[row('A',100),row('B',100),row('C',90),row('D',80),
+ row('A',90,'2026-12-23'),row('B',80,'2026-12-23'),row('C',100,'2026-12-23'),row('D',20,'2026-12-23'),
+ row('D',700,'2026-12-22')];
+ const board=summarize(rows,'alltime',day).krillion;
+ assert.deepEqual(board.map(r=>[r.name,r.victories,r.podiums,r.rank]),[['A',1,2,1],['B',1,2,1],['C',1,2,1],['D',0,0,4]]);
+ assert.equal(board.at(-1).total,800);
+ const second=summarize([...rows,row('A',90,'2026-12-21'),row('B',100,'2026-12-21'),row('C',80,'2026-12-21'),row('D',50,'2026-12-21'),row('A',60,'2026-12-20'),row('D',70,'2026-12-20')],'alltime',day).krillion;
+ assert.deepEqual(second.map(r=>[r.name,r.victories,r.podiums,r.rank]),[['B',2,3,1],['A',1,4,2],['C',1,3,3],['D',1,1,4]]);
 });
