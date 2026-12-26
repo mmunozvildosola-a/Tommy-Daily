@@ -31,3 +31,6 @@ To update an existing local gateway, replace gateway.mjs, core.mjs and ../lib/re
 
 ## Read-only commands
 `!help`, `!daily`, `!monthly`, `!yearly`, `!stats`, `!records`, `!web` send a quoted reply in the configured group. No alias-based lookup, no registration or score changes from these commands. Failed requests get 🌀 (temporary) or ❌ (denied). Update gateway.mjs and core.mjs together after the backend deploys, preserving the local session and configuration.
+
+## Daily Orbs: formatos de resultados
+El parser admite los resultados originales con total numérico, los textos compartidos con encabezado DailyOrbs + enlace fechado + emojis, y capturas recortadas con las cuatro filas de círculos visibles. Solo se cuentan círculos de color completos; los corazones y trofeos no cuentan. Para capturas sin total numérico, el OCR obtiene la fecha y la detección de píxeles local verifica las cuatro filas y tres posiciones por fila; formatos ambiguos no se inventan. No se envía la imagen al servidor. Las menciones normales del nombre Daily Orbs se ignoran. Para actualizar, detener el gateway, reemplazar gateway/core.mjs, gateway/gateway.mjs, gateway/orbs-image.mjs y lib/games.js desde la misma versión y reiniciar. No se instalan dependencias nuevas ni se toca .env o .wa-auth.

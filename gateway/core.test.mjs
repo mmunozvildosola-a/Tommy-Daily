@@ -98,3 +98,16 @@ test('command is ignored in another group, invalid commands are ignored, errors 
  assert.equal(await processMessage({...options,msg:commands,fetcher:async()=>Response.json({error:'temporary'},{status:500})},async(_key,e)=>reactions.push(e),forbidden),'failed');
  assert.deepEqual(reactions,['🌀']);
 });
+
+test('Daily Orbs conversation has no reaction; valid share is saved and malformed share swirls',async()=>{
+ const calls=[],reactions=[];
+ const fetcher=async(_u,o)=>{calls.push(JSON.parse(o.body));return Response.json({status:'saved'})};
+ const react=async(_key,e)=>reactions.push(e);
+ const send=text=>processMessage({...options,msg:{...msg,message:{conversation:text}},fetcher},react);
+ for(const text of ['Daily Orbs','Anyone playing DailyOrbs today?','Daily Orbs is hard','hearts lost'])assert.equal(await send(text),'ignored');
+ assert.equal(calls.length,0);assert.equal(reactions.length,0);
+ const share='DailyOrbs December 24 2026\nhttps://dailyorbs.com/2026-12-24?utm_source=share\n🟠🟠🧡🟢🔵🏆🟣';
+ assert.equal(await send(share),'saved');assert.equal(calls.length,1);
+ assert.equal(await send(share.replace('🟠🟠','🟠🟠🟠🟠')),'unreadable');
+ assert.deepEqual(reactions,['✅','🌀']);
+});

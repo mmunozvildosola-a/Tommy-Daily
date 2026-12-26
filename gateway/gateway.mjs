@@ -8,6 +8,7 @@ import {mkdir} from 'node:fs/promises';
 import {processMessage,groupJid,selectMessage,MAX_IMAGE} from './core.mjs';
 import {reportTick} from '../lib/report.js';
 import {defaults} from '../lib/games.js';
+import {enrichOrbsOCR} from './orbs-image.mjs';
 const discover=process.argv.includes('--discover'),identify=process.argv.includes('--identify');
 const groupId=process.env.WHATSAPP_GROUP_ID||'';
 const baseUrl=process.env.TOMMY_BASE_URL||'https://tommy-daily.vercel.app';
@@ -26,7 +27,11 @@ async function imageText(msg){
   const bytes=await downloadMediaMessage(msg,'buffer',{}, {logger});
   if(!Buffer.isBuffer(bytes)||bytes.length>MAX_IMAGE) return '';
   if(!worker)worker=await createWorker('eng',1,{langPath:fileURLToPath(new URL('./node_modules/@tesseract.js-data/eng/4.0.0_best_int',import.meta.url)),cacheMethod:'none',gzip:true});
-  return (await worker.recognize(bytes)).data.text;
+  const {data}=await worker.recognize(bytes);
+  if(!/\bdaily\s*orbs\b/i.test(data.text)||/\b\d+\s+orbs?\s+earned\b/i.test(data.text))return data.text;
+  // Only request the color raster for plausible cropped Daily Orbs screenshots.
+  const color=await worker.recognize(bytes,{}, {text:false,imageColor:true});
+  return enrichOrbsOCR(data.text,color.data.imageColor);
 }
 async function drain(){
   if(working)return;working=true;

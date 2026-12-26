@@ -29,7 +29,7 @@ export function selectMessage(msg,groupId){
 // Do not react to everyday chat or arbitrary photographs. A plausible result marker
 // is enough to mark a malformed share or OCR result for another attempt.
 export function looksLikeScore(value){
-  return typeof value==='string'&&/(?:\bdaily\s+orbs\b|\borbs?\s+earned\b|\bhearts?\s+lost\b|\bkrillion\s*#|\bmaptap\.gg\b|\bsize\s+it\s+up\s*#|magnitudle\.com\/size-it-up)/i.test(value);
+  return typeof value==='string'&&(/(?:\b\d+\s+orbs?\s+earned\b|\bkrillion\s*#|\bmaptap\.gg\b|\bsize\s+it\s+up\s*#|magnitudle\.com\/size-it-up)/i.test(value)||(/\bdaily\s*orbs\b/i.test(value)&&(/dailyorbs\.com\/\d{4}-\d{2}-\d{2}/i.test(value)||/\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2}(?:st|nd|rd|th)?[,]?\s+\d{4}\b/i.test(value)&&/[🟠🟢🔵🟣🧡💚💙💜🏆]/u.test(value))));
 }
 export function reactionFor(status){
   if(status==='saved'||status==='registered')return '✅';
@@ -65,7 +65,7 @@ export async function ingest({msg,groupId,baseUrl,token,readImage,fetcher=fetch,
   }
   const parsed=validateSubmission(value,dayAt(now()),{anchors,ocr});
   if(parsed.error){
-    if(!captionCandidate&&!looksLikeScore(value))return 'ignored';
+    if(!captionCandidate&&!looksLikeScore(value)&&!(ocr&&/\bdaily\s*orbs\b/i.test(value)&&/\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2}(?:st|nd|rd|th)?[,]?\s+\d{4}\b/i.test(value)))return 'ignored';
     return parsed.error.includes('30 días')?'denied':'unreadable';
   }
   try{return await apiResult(await send({action:'score',text:value,ocr,displayName:selected.displayName}))}catch{return 'failed'}

@@ -101,3 +101,12 @@ test('server uses league RPC only for monthly and yearly aggregates',async()=>{
  for(const period of ['daily','monthly','yearly','alltime'])await tableFor(c,period,day);
  assert.deepEqual(calls.map(x=>x[0]),['leaderboard_rows','league_leaderboard_rows','league_leaderboard_rows','leaderboard_rows']);
 });
+
+test('native DailyOrbs emoji shares count only circles, validate both dates and ignore hearts/trophies',()=>{
+ const share='DailyOrbs December 26 2026\nhttps://dailyorbs.com/2026-12-26?utm_source=share\n🟠🟠🧡🧡🧡🟢🟢💚🟢🔵🏆🔵💙💙💙🟣🟣💜💜💜';
+ assert.deepEqual(validateSubmission(share,'2026-12-26').score,{game:'orbs',date:'2026-12-26',puzzle:'2026-12-26',score:9});
+ assert.ok(validateSubmission(share.replace('2026-12-26?','2026-12-25?'),'2026-12-26').error);
+ assert.ok(validateSubmission(share.replace('🟠🟠','🟠🟠🟠🟠'),'2026-12-26').error);
+ assert.ok(validateSubmission('Daily Orbs','2026-12-26').error);
+ assert.equal(validateSubmission('Daily Orbs\nFriday, December 25th, 2026\n7 orbs earned','2026-12-26',{ocr:true}).score.score,7);
+});
