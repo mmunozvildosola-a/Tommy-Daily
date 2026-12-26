@@ -24,3 +24,26 @@ test('profile stats use native scores, shared podiums, exclude solo victories an
  ],'2026-12-26').periods.monthly.games.maptap;
  assert.equal(r.average,925);assert.equal(r.victories,1);assert.equal(r.winRate,100);assert.equal(r.current,2);assert.equal(r.leagueEfficiency,15);assert.equal(r.extra.classified,4);assert.equal(r.extra.nearPerfect,100);assert.equal(r.history.length,2);
 });
+
+test('Orbs color detail accepts matching emoji shares and trusted OCR counts only',()=>{
+ const result={game:'orbs',score:9,date:'2026-12-26'};
+ const text='DailyOrbs December 26 2026\nhttps://dailyorbs.com/2026-12-26?utm_source=share\n🟠🟠🧡🧡🧡🟢🟢💚🟢🔵🏆🔵💙💙💙🟣🟣💜💜💜';
+ assert.deepEqual(parseRounds(text,result),[2,3,2,2]);
+ assert.equal(parseRounds(text,{...result,score:8}),null);
+ const ocr='Daily Orbs December 25th, 2026\n7 orbs earned\nOrbs by color: 2,2,3,0';
+ const screenshot={game:'orbs',score:7,date:'2026-12-25'};
+ assert.deepEqual(parseRounds(ocr,screenshot,{ocr:true}),[2,2,3,0]);
+ assert.equal(parseRounds(ocr,screenshot),null);
+ assert.equal(parseRounds(ocr.replace('2,2,3,0','2,2,2,0'),screenshot,{ocr:true}),null);
+});
+test('Orbs averages exclude missing historical breakdowns but count verified zero colors',()=>{
+ const r=profileStats({name:'A',public_id:'a'},[
+ {game:'orbs',played_on:'2026-12-24',score:9,round_scores:[2,3,2,2]},
+ {game:'orbs',played_on:'2026-12-25',score:7,round_scores:[2,2,3,0]},
+ {game:'orbs',played_on:'2026-12-26',score:12,round_scores:null}
+ ],'2026-12-26').periods.monthly.games.orbs;
+ assert.equal(r.played,3);assert.equal(r.extra.perfect,1);
+ assert.deepEqual(r.extra.colorAverages,[2,2.5,2.5,1]);assert.equal(r.extra.details,2);
+ const empty=profileStats({name:'A',public_id:'a'},[],'2026-12-26').periods.monthly.games.orbs.extra;
+ assert.deepEqual(empty.colorAverages,[null,null,null,null]);
+});

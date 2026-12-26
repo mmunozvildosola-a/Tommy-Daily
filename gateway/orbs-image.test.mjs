@@ -26,6 +26,6 @@ test('OCR only enriched when recognizable and all four rows verified',()=>{
  const chunk=(type,data)=>{const b=Buffer.alloc(data.length+12);b.writeUInt32BE(data.length);b.write(type,4);data.copy(b,8);return b};
  const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(w);ihdr.writeUInt32BE(h,4);ihdr[8]=8;ihdr[9]=2;
  const uri='data:image/png;base64,'+Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',ihdr),chunk('IDAT',deflateSync(raw)),chunk('IEND',Buffer.alloc(0))]).toString('base64');
- assert.match(enrichOrbsOCR('Daily Orbs December 25th, 2026',uri),/7 orbs earned$/);
+ assert.match(enrichOrbsOCR('Daily Orbs December 25th, 2026',uri),/7 orbs earned\nOrbs by color: 2,2,3,0$/);
  assert.equal(enrichOrbsOCR('Normal image December 25th, 2026',uri),'Normal image December 25th, 2026');
 });

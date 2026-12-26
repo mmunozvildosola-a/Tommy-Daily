@@ -33,7 +33,7 @@ export async function POST(request){
     if(error)throw error;
     if(!player)throw new HttpError(403,'Jugador no habilitado.');
     if(rename)return Response.json({status:'registered'});
-    const status=await storeScore(client,player,parsed.score,'whatsapp',parseRounds(input.text,parsed.score));
+    const status=await storeScore(client,player,parsed.score,'whatsapp',parseRounds(input.text,parsed.score,{ocr:input.ocr===true}));
     if(parsed.score.game==='maptap'&&status!=='conflict'){const date=today();after(async()=>{await syncMaptapDay(client,shift(date,-1),date);if(parsed.score.date<date&&parsed.score.date!==shift(date,-1))await syncMaptapDay(client,parsed.score.date,date);});}
     return Response.json({status,score:parsed.score},{status:status==='conflict'?409:200});
   }catch(e){return fail(e)}

@@ -62,7 +62,11 @@ export function countOrbs(image){
  return counts;
 }
 export function enrichOrbsOCR(text,imageColor){
- if(!/\bdaily\s*orbs\b/i.test(text)||!/(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2}(?:st|nd|rd|th)?[,]?\s+\d{4}/i.test(text)||/\b\d+\s+orbs?\s+earned\b/i.test(text))return text;
+ if(!/\bdaily\s*orbs\b/i.test(text)||!/(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2}(?:st|nd|rd|th)?[,]?\s+\d{4}/i.test(text))return text;
  const result=countOrbs(decodeColorPNG(imageColor));
- return result?text+'\n'+result.reduce((a,b)=>a+b,0)+' orbs earned':text;
+ if(!result)return text;
+ const total=result.reduce((a,b)=>a+b,0);
+ const printed=text.match(/\b(\d+)\s+orbs?\s+earned\b/i);
+ if(printed&&Number(printed[1])!==total)return text; // Never change a printed total.
+ return text+(printed?'':'\n'+total+' orbs earned')+'\nOrbs by color: '+result.join(',');
 }

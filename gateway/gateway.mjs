@@ -28,10 +28,9 @@ async function imageText(msg){
   if(!Buffer.isBuffer(bytes)||bytes.length>MAX_IMAGE) return '';
   if(!worker)worker=await createWorker('eng',1,{langPath:fileURLToPath(new URL('./node_modules/@tesseract.js-data/eng/4.0.0_best_int',import.meta.url)),cacheMethod:'none',gzip:true});
   const {data}=await worker.recognize(bytes);
-  if(!/\bdaily\s*orbs\b/i.test(data.text)||/\b\d+\s+orbs?\s+earned\b/i.test(data.text))return data.text;
-  // Only request the color raster for plausible cropped Daily Orbs screenshots.
-  const color=await worker.recognize(bytes,{}, {text:false,imageColor:true});
-  return enrichOrbsOCR(data.text,color.data.imageColor);
+  if(!/\bdaily\s*orbs\b/i.test(data.text))return data.text;
+  // Only request the color raster for plausible Daily Orbs screenshots.
+  try{const color=await worker.recognize(bytes,{}, {text:false,imageColor:true});return enrichOrbsOCR(data.text,color.data.imageColor);}catch{return data.text;}
 }
 async function drain(){
   if(working)return;working=true;
