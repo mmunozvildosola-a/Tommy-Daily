@@ -1,3 +1,7 @@
+import {after} from 'next/server.js';
+import {shift} from '../../../lib/games.js';
+import {syncMaptapDay} from '../../../lib/maptap-sync.js';
+import {parseRounds} from '../../../lib/rounds.js';
 import {db,gatewayAuthorized,today,fail,anchors,body,storeScore,HttpError} from '../../../lib/server.js';
 import {validateSubmission} from '../../../lib/submission.js';
 import {publicAlias,whatsappSender} from '../../../lib/identity.js';
@@ -29,7 +33,8 @@ export async function POST(request){
     if(error)throw error;
     if(!player)throw new HttpError(403,'Jugador no habilitado.');
     if(rename)return Response.json({status:'registered'});
-    const status=await storeScore(client,player,parsed.score,'whatsapp');
+    const status=await storeScore(client,player,parsed.score,'whatsapp',parseRounds(input.text,parsed.score));
+    if(parsed.score.game==='maptap'&&status!=='conflict'){const date=today();after(async()=>{await syncMaptapDay(client,shift(date,-1),date);if(parsed.score.date<date&&parsed.score.date!==shift(date,-1))await syncMaptapDay(client,parsed.score.date,date);});}
     return Response.json({status,score:parsed.score},{status:status==='conflict'?409:200});
   }catch(e){return fail(e)}
 }

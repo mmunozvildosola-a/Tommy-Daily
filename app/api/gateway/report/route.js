@@ -1,4 +1,7 @@
-import {db,gatewayAuthorized,fail,body,tableFor,HttpError} from '../../../../lib/server.js';
+import {after} from 'next/server.js';
+import {shift} from '../../../../lib/games.js';
+import {syncMaptapDay} from '../../../../lib/maptap-sync.js';
+import {db,gatewayAuthorized,fail,body,tableFor,HttpError,today} from '../../../../lib/server.js';
 import {formatReport} from '../../../../lib/report.js';
 export const dynamic='force-dynamic';
 export async function POST(request){
@@ -12,6 +15,7 @@ export async function POST(request){
       const {data,error}=await client.rpc('ack_daily_report',{p_claim:input.claimId});
       if(error)throw error;
       if(!data)throw new HttpError(404,'Reporte no encontrado.');
+      const date=today();after(()=>syncMaptapDay(client,shift(date,-1),date));
       return Response.json({status:'sent'});
     }
     if(input.action!=='claim')throw new HttpError(400,'Acción no válida.');

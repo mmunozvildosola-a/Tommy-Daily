@@ -6,7 +6,7 @@ export async function GET(request){
     const client=db();
     const memberRow=bearer(request)?await member(request,client):null;
     const player=memberRow?.published?{id:memberRow.public_id,name:memberRow.name}:null;
-    const period=new URL(request.url).searchParams.get('period')||'monthly';
+    const period=new URL(request.url).searchParams.get('period')||'daily';
     if(!periods.includes(period)) throw new HttpError(400,'Período no válido.');
     return Response.json({...await getDashboard(client,today(),period),player},{headers:{'Cache-Control':'no-store'}});
   }catch(e){return fail(e)}

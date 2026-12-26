@@ -12,7 +12,7 @@ const unit=game=>game==='orbs'?'orbs':'pts';
 const displayScore=(game,n)=>format(n)+(game==='orbs'?' orbs':game==='magnitudle'?'/500':' pts');
 export default function Dashboard(){
   const [date,setDate]=useState('');
-  const [period,setPeriod]=useState('monthly');
+  const [period,setPeriod]=useState('daily');
   const [game,setGame]=useState('krillion');
   const [remote,setRemote]=useState(null);
   const [listError,setListError]=useState('');
@@ -67,7 +67,7 @@ export default function Dashboard(){
       </div>
       <div className="tablewrap"><table>
         <thead><tr><th>Pos.</th><th>Jugador</th><th>{league?'Pts liga':'Total ('+unit(game)+')'}</th>{period!=='daily'&&<><th>Partidas</th><th>Prom.</th><th>Mejor</th></>}</tr></thead>
-        <tbody>{board.map(r=><tr key={r.id}><td><span className={'rank rank'+r.rank}>{r.rank===1?'🥇':r.rank===2?'🥈':r.rank===3?'🥉':String(r.rank).padStart(2,'0')}</span></td><td><div className="player"><span className="avatar" aria-hidden="true">{[...r.name][0].toUpperCase()}</span><span>{r.name}</span></div></td><td className="score"><strong>{format(r.total)}</strong></td>{period!=='daily'&&<><td>{r.played}</td><td>{format(r.average)}</td><td>{format(r.best)}</td></>}</tr>)}</tbody>
+        <tbody>{board.map(r=><tr key={r.id}><td><span className={'rank rank'+r.rank}>{r.rank===1?'🥇':r.rank===2?'🥈':r.rank===3?'🥉':String(r.rank).padStart(2,'0')}</span></td><td><div className="player"><span className="avatar" aria-hidden="true">{[...r.name][0].toUpperCase()}</span>{demo?<span>{r.name}</span>:<a className="playerlink" href={'/player/'+encodeURIComponent(r.id)+'?game='+game}>{r.name}</a>}</div></td><td className="score"><strong>{format(r.total)}</strong></td>{period!=='daily'&&<><td>{r.played}</td><td>{format(r.average)}</td><td>{format(r.best)}</td></>}</tr>)}</tbody>
       </table>{!board.length&&<div className="empty">{!data&&!listError?'Cargando clasificación…':'Aún no hay resultados en este período.'}</div>}</div>
       <p className="footnote">{league?'10 pts por jugar + 10 por cada jugador superado ese día. Empates no suman puntos extra. Prom. y mejor muestran puntajes originales.':'Clasificación por puntaje original acumulado. El promedio y el mejor puntaje son informativos.'}</p>
       <div className="recordhead"><h3>Récords</h3></div>
