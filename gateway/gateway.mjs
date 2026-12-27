@@ -29,6 +29,8 @@ let active,connected=false,stopping=false,working=false,reportBusy=false,worker,
 // Optional one-shot deployment rehearsal. Only new marker files in the persistent
 // session volume are touched; no WhatsApp authentication files are read or changed.
 const previewRequest=process.env.REPORT_PREVIEW_REQUEST||'';
+const previewSelection=process.env.REPORT_PREVIEW_PERIODS?.trim();
+const selectedPreviewPeriods=previewSelection?previewSelection.split(',').map(p=>p.trim()):undefined;
 let previewBusy=false;
 async function rehearseClosings(){
   if(previewBusy||!validPreviewRequest(previewRequest,dayAt())||!testGroupId||testGroupId===groupId)return;
@@ -36,7 +38,7 @@ async function rehearseClosings(){
   const marker=period=>resolve(authDir,'.report-preview-'+previewRequest+'-'+period);
   try{
     const sent=await sendClosingPreviews({
-      baseUrl,token,productionGroup:groupId,testGroup:testGroupId,requestId:previewRequest,
+      baseUrl,token,productionGroup:groupId,testGroup:testGroupId,requestId:previewRequest,periods:selectedPreviewPeriods,
       alreadyAttempted:async period=>{try{await access(marker(period));return true}catch(e){if(e.code==='ENOENT')return false;throw e}},
       reserve:async period=>{try{await writeFile(marker(period),'attempted',{flag:'wx',mode:0o600});return true}catch(e){if(e.code==='EEXIST')return false;throw e}},
       sendImage:async(id,image,caption)=>{if(!connected||id!==testGroupId)throw Error('Disconnected');await active.sendMessage(id,{image,mimetype:'image/png',caption});},

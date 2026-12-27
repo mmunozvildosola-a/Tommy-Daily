@@ -59,6 +59,14 @@ test('authorized rehearsal sends three labeled reports only to test group, never
  assert.deepEqual(await sendClosingPreviews(opts),[]);assert.equal(sent.length,3);
  assert.deepEqual(await sendClosingPreviews({...opts,testGroup:productionGroup}),[]);
  assert.deepEqual(await sendClosingPreviews({...opts,requestId:'2026-12-26-123456abcdef'}),[]);
+ marks.clear();sent.length=0;calls.length=0;
+ assert.deepEqual(await sendClosingPreviews({...opts,periods:['monthly','yearly']}),['monthly','yearly']);
+ assert.deepEqual(calls.map(p=>p.period),['monthly','monthly','yearly','yearly']);
+ assert.equal(sent.length,2);assert.ok(sent.every(([id])=>id===testGroup));
+ marks.clear();sent.length=0;calls.length=0;
+ assert.deepEqual(await sendClosingPreviews({...opts,periods:['monthly','invalid']}),[]);
+ assert.deepEqual(await sendClosingPreviews({...opts,periods:[]}),[]);
+ assert.equal(calls.length,0);assert.equal(sent.length,0);
 });
 test('preview API rejects production group or wrong credentials before accessing the database',async()=>{
  const keys=['GATEWAY_TOKEN','WHATSAPP_GROUP_ID','WHATSAPP_TEST_GROUP_ID'],old=keys.map(k=>process.env[k]);
