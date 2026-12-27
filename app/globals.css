@@ -91,3 +91,5 @@ button:disabled{opacity:.5;cursor:wait}button:focus-visible{outline:2px solid va
 @media(max-width:550px){.calendar-row{gap:8px;margin-top:12px}.date-arrow{width:38px}.calendar-trigger{font-size:12px;padding:8px 5px;gap:6px}}
 .gameicon>svg{width:26px;height:26px}
 @media(max-width:550px){.gameicon>svg{width:22px;height:22px}}
+
+.orb-color-stat{text-align:center}.orb-color-label{justify-content:center}.orb-color-label i{height:24px;width:24px}

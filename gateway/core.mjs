@@ -1,4 +1,5 @@
 import {validateSubmission} from '../lib/submission.js';
+import {parseRounds} from '../lib/rounds.js';
 import {dayAt,defaults} from '../lib/games.js';
 import {registrationCommand,publicAlias} from '../lib/identity.js';
 import {parseStatsCommand} from '../lib/stats-command.js';
@@ -81,8 +82,20 @@ export async function ingest({msg,groupId,baseUrl,token,readImage,fetcher=fetch,
   }
   let ocr=false;
   const captionCandidate=looksLikeScore(value);
-  if(selected.image&&validateSubmission(value,dayAt(now()),{anchors}).error){
-    try{value=await readImage(msg);ocr=true;}catch{return captionCandidate?'unreadable':'ignored'}
+  if(selected.image){
+    const caption=validateSubmission(value,dayAt(now()),{anchors});
+    if(caption.error){
+      try{value=await readImage(msg);ocr=true;}catch{return captionCandidate?'unreadable':'ignored'}
+    }else if(caption.score.game==='orbs'&&!parseRounds(value,caption.score)){
+      // A valid text caption used to suppress OCR entirely, losing color breakdowns.
+      // Keep the accepted caption if an image cannot independently verify the same day and total.
+      try{
+        const candidate=await readImage(msg),image=validateSubmission(candidate,dayAt(now()),{anchors,ocr:true});
+        if(!image.error&&image.score.game==='orbs'&&image.score.date===caption.score.date&&image.score.score===caption.score.score&&parseRounds(candidate,image.score,{ocr:true})){
+          value=candidate;ocr=true;
+        }
+      }catch{}
+    }
   }
   const parsed=validateSubmission(value,dayAt(now()),{anchors,ocr});
   if(parsed.error){

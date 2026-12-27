@@ -43,3 +43,14 @@ test('games with no historical results are omitted; zero scores still count',()=
  assert.deepEqual(statsReportGames(zero),['orbs']);
  assert.throws(()=>statsImageElement(profile,'maptap'),/No games/);
 });
+test('Orbs stats distinguish verified zero, missing data and show four drawn color circles',async()=>{
+ const verified=profileStats(player,[rows[0],{game:'orbs',played_on:date,score:8,round_scores:null}],date);
+ const report=statsImageElement(verified,'orbs');
+ const nodes=[];
+ function collect(node){if(Array.isArray(node))node.forEach(collect);else if(node&&typeof node==='object'&&node.props){nodes.push(node);collect(node.props.children)}}
+ collect(report.element);
+ for(const color of ['#ff941c','#56b862','#46a9ed','#b35bd0'])assert.ok(nodes.some(n=>n.props.style?.backgroundColor===color&&n.props.style?.borderRadius===16));
+ assert.ok(nodes.some(n=>n.props.children==='1 / 2 partidas con colores verificados'));
+ for(const label of ['Naranja','Verde','Azul','Morado'])assert.ok(!nodes.some(n=>n.props.children===label));
+ assert.equal(verified.periods.yearly.games.orbs.extra.colorAverages[0],0);
+});

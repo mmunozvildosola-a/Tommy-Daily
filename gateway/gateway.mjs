@@ -41,10 +41,10 @@ async function imageText(msg){
     const bytes=await downloadMediaMessage(msg,'buffer',{}, {logger});
     if(!Buffer.isBuffer(bytes)||bytes.length>MAX_IMAGE) return '';
     if(!worker)worker=await createWorker('eng',1,{langPath:fileURLToPath(new URL('./node_modules/@tesseract.js-data/eng/4.0.0_best_int',import.meta.url)),cacheMethod:'none',gzip:true});
-    const {data}=await worker.recognize(bytes);
-    if(!/\bdaily\s*orbs\b/i.test(data.text))return data.text;
-    // Only request the color raster for plausible Daily Orbs screenshots.
-    try{const color=await worker.recognize(bytes,{}, {text:false,imageColor:true});return enrichOrbsOCR(data.text,color.data.imageColor);}catch{return data.text;}
+    // Request text and the original color raster in the same OCR pass.
+    // A second recognition can change segmentation or fail independently.
+    const {data}=await worker.recognize(bytes,{}, {text:true,imageColor:true});
+    return enrichOrbsOCR(data.text,data.imageColor);
   }finally{releaseIdleWorker();}
 }
 async function drain(){

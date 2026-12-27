@@ -29,3 +29,8 @@ test('OCR only enriched when recognizable and all four rows verified',()=>{
  assert.match(enrichOrbsOCR('Daily Orbs December 25th, 2026',uri),/7 orbs earned\nOrbs by color: 2,2,3,0$/);
  assert.equal(enrichOrbsOCR('Normal image December 25th, 2026',uri),'Normal image December 25th, 2026');
 });
+test('interrupted divider lines still recognize the four distinct colors',()=>{
+ const im=fixture([3,1,0,2]);
+ for(let row=0;row<4;row++)for(let y=170+row*130;y<173+row*130;y++)for(let x=50;x<575;x+=45)im.pixels.fill(20,(y*im.w+x)*3,(y*im.w+x)*3+6);
+ assert.deepEqual(countOrbs(im),[3,1,0,2]);
+});

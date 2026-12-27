@@ -30,7 +30,14 @@ export function countOrbs(image){
  const lines=[];let prev=null;
  for(let y=Math.floor(h*.1);y<h;y++){
   let best=null;
-  for(let x=0;x<w;){const c=at(x,y);if(c<0){x++;continue;}const l=x;while(x<w&&at(x,y)===c)x++;if(x-l>w*.52&&(!best||x-l>best.r-best.l))best={c,l,r:x,y};}
+  for(let x=0;x<w;){
+   const c=at(x,y);if(c<0){x++;continue;}
+   const l=x;let last=x,matched=0;const maxGap=Math.max(2,Math.round(w*.006));
+   while(x<w){if(at(x,y)===c){last=x;matched++;}else if(x-last>maxGap)break;x++;}
+   const span=last-l+1;
+   // JPEG compression and resampling can interrupt otherwise continuous dividers.
+   if(span>w*.48&&matched/span>=.85&&(!best||span>best.r-best.l))best={c,l,r:last+1,y};
+  }
   if(best){if(prev&&prev.c===best.c&&y-prev.last<=3){prev.last=y;}else{prev={...best,last:y};lines.push(prev);}}
  }
  if(lines.length!==4||lines.some((l,i)=>l.c!==i))return null;
@@ -62,6 +69,9 @@ export function countOrbs(image){
  return counts;
 }
 export function enrichOrbsOCR(text,imageColor){
+ text=String(text??'');
+ // Only normalize visually confusable OCR characters in the game title, not arbitrary chat.
+ text=text.replace(/\bdaily\s*[o0]rbs\b/gi,'Daily Orbs');
  if(!/\bdaily\s*orbs\b/i.test(text)||!/(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2}(?:st|nd|rd|th)?[,]?\s+\d{4}/i.test(text))return text;
  const result=countOrbs(decodeColorPNG(imageColor));
  if(!result)return text;

@@ -174,3 +174,17 @@ test('cope works in both groups without API calls, score writes, or registration
  assert.equal(replies.length,2);
  assert.ok(replies.every(([key,text])=>key.remoteJid&&text.includes('Universidad de Copium')));
 });
+
+test('Orbs image with valid total caption still enriches matching per-color breakdown', async()=>{
+ const caption='Daily Orbs December 24 2026\n7 orbs earned';
+ const enriched=caption+'\nOrbs by color: 2,2,3,0';
+ const input={...msg,message:{imageMessage:{fileLength:1000,mimetype:'image/jpeg',caption}}};
+ let data;
+ const fetcher=async(_u,o)=>{data=JSON.parse(o.body);return Response.json({status:'duplicate'})};
+ assert.equal(await ingest({...options,msg:input,readImage:async()=>enriched,fetcher}),'duplicate');
+ assert.equal(data.ocr,true);assert.equal(data.text,enriched);
+ assert.equal(await ingest({...options,msg:input,readImage:async()=>enriched.replace('7 orbs','8 orbs'),fetcher}),'duplicate');
+ assert.equal(data.ocr,false);assert.equal(data.text,caption);
+ assert.equal(await ingest({...options,msg:input,readImage:async()=>{throw Error('unreadable')},fetcher}),'duplicate');
+ assert.equal(data.text,caption);
+});
