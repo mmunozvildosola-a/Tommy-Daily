@@ -6,9 +6,10 @@ import {demoResults} from '../lib/demo.js';
 const demo=!process.env.NEXT_PUBLIC_SUPABASE_URL&&!process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 import {BrandMark,GameIcon} from './game-icons.js';
 import {defaultSort,toggleSort,sortLeaderboard} from '../lib/table-sort.js';
+import DateCalendar from './date-calendar.js';
 const titles={orbs:'Daily Orbs',krillion:'Krillion',maptap:'MapTap',magnitudle:'Size It Up'};
 const format=n=>Number(n).toLocaleString('es-CL',{maximumFractionDigits:1});
-const periodLabel={daily:'Hoy',monthly:'Mes',yearly:'Año',alltime:'Histórico'};
+const periodLabel={daily:'Diario',monthly:'Mes',yearly:'Año',alltime:'Histórico'};
 const unit=game=>game==='orbs'?'orbs':'pts';
 const displayScore=(game,n)=>format(n)+(game==='orbs'?' orbs':game==='magnitudle'?'/500':' pts');
 function SortHeader({column,label,description=label,sort,onSort}){
@@ -21,45 +22,52 @@ function SortHeader({column,label,description=label,sort,onSort}){
   </th>;
 }
 export default function Dashboard(){
-  const [date,setDate]=useState('');
+  const [today,setToday]=useState('');
+  const [selectedDate,setSelectedDate]=useState('');
+  const [availableDates,setAvailableDates]=useState([]);
   const [period,setPeriod]=useState('daily');
+  const date=period==='daily'&&selectedDate?selectedDate:today;
   const [game,setGame]=useState('krillion');
   const [remote,setRemote]=useState(null);
   const [listError,setListError]=useState('');
   const [revision,setRevision]=useState(0);
   const [sort,setSort]=useState(defaultSort);
   const onSort=column=>setSort(current=>toggleSort(current,column));
-  useEffect(()=>{setDate(dayAt());},[]);
+  useEffect(()=>{if(demo)setToday(dayAt());},[]);
   useEffect(()=>{
     if(demo)return;
     let live=true;setListError('');setRemote(null);
-    fetch('/api/leaderboard?period='+period,{cache:'no-store'}).then(async response=>{
+    const params=new URLSearchParams({period});
+    if(period==='daily'&&selectedDate)params.set('date',selectedDate);
+    fetch('/api/leaderboard?'+params,{cache:'no-store'}).then(async response=>{
       const body=await response.json();
       if(!response.ok)throw Error(body.error||'No se pudo cargar la clasificación.');
-      if(live){setRemote(body);setDate(body.date);}
+      if(live){setRemote(body);setToday(body.today||body.date);if(period==='daily')setAvailableDates(body.availableDates||[]);}
     }).catch(e=>{if(live)setListError(e.message)});
     return()=>{live=false};
-  },[period,revision]);
+  },[period,revision,selectedDate]);
   const demoData=useMemo(()=>{
-    if(!validDate(date))return null;
-    const rows=demoResults(date);
-    return {tables:summarize(rows,period,date),records:Object.fromEntries(['monthly','yearly','alltime'].map(p=>[p,groupRecords(summarize(rows,p,date))]))};
-  },[period,date]);
-  const data=demo?demoData:remote;
+    if(!validDate(date)||!validDate(today))return null;
+    const rows=demoResults(today);
+    return {availableDates:[...new Set(rows.map(r=>r.date))].sort(),tables:summarize(rows,period,date),records:Object.fromEntries(['monthly','yearly','alltime'].map(p=>[p,groupRecords(summarize(rows,p,date))]))};
+  },[period,date,today]);
+  const data=demo?demoData:remote?.period===period&&(!selectedDate||period!=='daily'||remote.date===selectedDate)?remote:null;
   const board=data?.tables?.[game]||[];
   const sortedBoard=sortLeaderboard(board,sort);
   const records=data?.records||{};
   const best=records.monthly?.[game]?.best;
   const league=isLeaguePeriod(period);
   const historical=period==='alltime';
+  const pastDay=period==='daily'&&date&&today&&date!==today;
   return <main className={'theme-'+game}>
     <header className="top">
       <div className="brand"><BrandMark/><h1>Daily Bois</h1></div>
       <div className="header-right">
         {demo&&<span className="pill">Demo · datos ficticios</span>}
-        <span className="date">{date?new Date(date+'T12:00:00Z').toLocaleDateString('es-CL',{weekday:'long',month:'long',day:'numeric',year:'numeric',timeZone:'UTC'}):'Cargando…'}</span>
+        {period!=='daily'&&<span className="date">{date?new Date(date+'T12:00:00Z').toLocaleDateString('es-CL',{weekday:'long',month:'long',day:'numeric',year:'numeric',timeZone:'UTC'}):'Cargando…'}</span>}
       </div>
     </header>
+    {period==='daily'&&<DateCalendar date={date} today={today} dates={demo?demoData?.availableDates||[]:availableDates} loading={!demo&&!data&&!listError} onChange={value=>{setRemote(null);setSelectedDate(value===today?'':value);setSort(defaultSort);setRevision(n=>n+1);}}/>}
     <nav className="games" aria-label="Juegos">
       {Object.keys(games).map(g=><button key={g} className={'game '+g+(g===game?' active':'')} aria-pressed={g===game} onClick={()=>{setGame(g);setSort(defaultSort);}}>
         <GameIcon game={g}/><span><b>{titles[g]}</b><small>{g==='orbs'?'orbs':g==='magnitudle'?'De 500':'Puntos'}</small></span><span className="indicator" aria-hidden="true"/>
@@ -87,10 +95,10 @@ export default function Dashboard(){
           {period!=='daily'&&<><SortHeader column="played" label="Partidas" description="partidas" sort={sort} onSort={onSort}/><SortHeader column="average" label="Prom." description="promedio" sort={sort} onSort={onSort}/><SortHeader column="best" label="Mejor" description="mejor puntaje" sort={sort} onSort={onSort}/></>}
         </tr></thead>
         <tbody>{sortedBoard.map(r=><tr key={r.id}><td><span className={'rank rank'+r.rank}>{r.rank===1?'🥇':r.rank===2?'🥈':r.rank===3?'🥉':String(r.rank).padStart(2,'0')}</span></td><td><div className="player"><span className="avatar" aria-hidden="true">{[...r.name][0].toUpperCase()}</span>{demo?<span>{r.name}</span>:<a className="playerlink" href={'/player/'+encodeURIComponent(r.id)+'?game='+game}>{r.name}</a>}</div></td>{historical?<><td className="score"><strong>{format(r.victories)}</strong></td><td>{format(r.podiums)}</td></>:<td className="score"><strong>{format(r.total)}</strong></td>}{period!=='daily'&&<><td>{r.played}</td><td>{format(r.average)}</td><td>{format(r.best)}</td></>}</tr>)}</tbody>
-      </table>{!board.length&&<div className="empty">{!data&&!listError?'Cargando clasificación…':'Aún no hay resultados en este período.'}</div>}</div>
+      </table>{!board.length&&<div className="empty">{!data&&!listError?'Cargando clasificación…':period==='daily'?'Sin resultados para esta fecha.':'Aún no hay resultados en este período.'}</div>}</div>
       <p className="footnote">{historical?'🥇 Primeros lugares · 🏅 Podios. Desempate por podios; partidas con al menos un rival, empates comparten posición.':league?'10 pts por jugar + 10 por cada jugador superado ese día. Empates no suman puntos extra. Prom. y mejor muestran puntajes originales.':'Clasificación por puntaje original acumulado. El promedio y el mejor puntaje son informativos.'}</p>
       <div className="recordhead"><h3>Récords</h3></div>
-      <div className="records">{['monthly','yearly','alltime'].map(p=>{const r=records[p]?.[game];return <div key={p} className="record"><small>{p==='monthly'?'Este mes':p==='yearly'?'Este año':'Histórico'}</small><strong>{r?.best==null?'—':displayScore(game,r.best)}</strong><span>{r?.players?.join(', ')||'Sin resultados'}</span></div>})}</div>
+      <div className="records">{['monthly','yearly','alltime'].map(p=>{const r=records[p]?.[game];return <div key={p} className="record"><small>{p==='monthly'?(pastDay?'Mes de la fecha':'Este mes'):p==='yearly'?(pastDay?'Año de la fecha':'Este año'):'Histórico'}</small><strong>{r?.best==null?'—':displayScore(game,r.best)}</strong><span>{r?.players?.join(', ')||'Sin resultados'}</span></div>})}</div>
     </section>
     <footer className="dashboard-footer"><div>Daily Bois <span>·</span> Hora de Chile</div><a className="score-boost" href="/get-good" lang="en">Increase your scores for only $0.99!</a></footer>
   </main>
