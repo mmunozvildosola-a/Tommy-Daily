@@ -4,6 +4,7 @@ import {dayAt,defaults} from '../lib/games.js';
 import {registrationCommand,publicAlias} from '../lib/identity.js';
 import {parseStatsCommand} from '../lib/stats-command.js';
 import {copeForGroup} from '../lib/cope.js';
+import {decodeReportImage} from '../lib/report.js';
 export const MAX_IMAGE=8*1024*1024;
 export function groupJid(s){return typeof s==='string'&&/^\d+(?:-\d+)?@g\.us$/.test(s)}
 export function senderJid(s){
@@ -125,11 +126,7 @@ export async function processMessage(options,react,reply){
         if(data.status!=='reply'||typeof data.text!=='string'||!data.text.trim()||data.text.length>25000)result='failed';
         else{
           const label=options.dryRun?'🧪 *Modo prueba — datos oficiales (solo lectura).*':'';
-          let image=null;
-          if(query.startsWith('stats')&&data.image?.mimeType==='image/png'&&typeof data.image.base64==='string'&&data.image.base64.length<=2800000&&/^[A-Za-z0-9+/]+={0,2}$/.test(data.image.base64)){
-            const bytes=Buffer.from(data.image.base64,'base64');
-            if(bytes.length<=2*1024*1024&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))image=bytes;
-          }
+          const image=(query.startsWith('stats')||['daily','monthly','yearly'].includes(query))?decodeReportImage(data.image):null;
           if(image&&options.replyImage){
             try{await options.replyImage(options.msg.key,image,label);result='replied';}
             catch{await reply(options.msg.key,(label?label+'\n\n':'')+data.text);result='replied';}

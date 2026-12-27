@@ -1,8 +1,8 @@
 import {after} from 'next/server.js';
 import {shift} from '../../../../lib/games.js';
 import {syncMaptapDay} from '../../../../lib/maptap-sync.js';
-import {db,gatewayAuthorized,fail,body,reportTables,HttpError,today} from '../../../../lib/server.js';
-import {formatReport} from '../../../../lib/report.js';
+import {db,gatewayAuthorized,fail,body,HttpError,today} from '../../../../lib/server.js';
+import {leaderboardReply} from '../../../../lib/leaderboard-reply.js';
 export const dynamic='force-dynamic';
 export async function POST(request){
   try{
@@ -23,7 +23,7 @@ export async function POST(request){
     if(error)throw error;
     const claim=data?.[0];
     if(!claim)return Response.json({status:'pending'});
-    const tables=await reportTables(client,'daily',claim.report_date);
-    return Response.json({claimId:claim.claim_id,date:claim.report_date,text:formatReport(claim.report_date,tables)});
+    const report=await leaderboardReply({command:'daily',client,date:claim.report_date,closing:true});
+    return Response.json({claimId:claim.claim_id,date:claim.report_date,text:report.text,...(report.image?{image:report.image}:{})});
   }catch(e){return fail(e)}
 }

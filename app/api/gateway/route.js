@@ -8,6 +8,7 @@ import {publicAlias,whatsappSender} from '../../../lib/identity.js';
 import {commands,commandReply} from '../../../lib/commands.js';
 import {acceptedStatsCommands} from '../../../lib/stats-command.js';
 import {statsReply} from '../../../lib/stats-reply.js';
+import {leaderboardReply} from '../../../lib/leaderboard-reply.js';
 export async function POST(request){
   try{
     if(!gatewayAuthorized(request))throw new HttpError(401,'No autorizado.');
@@ -24,6 +25,7 @@ export async function POST(request){
       const client=['help','web','cope'].includes(input.command)?null:db();
       const opts={command:input.command,client,date:today(),senderId:input.senderId,alternateSenderId:input.alternateSenderId,groupId:input.groupId};
       if(acceptedStatsCommands.includes(input.command))return Response.json(await statsReply(opts),{headers:{'Cache-Control':'no-store'}});
+      if(['daily','monthly','yearly'].includes(input.command))return Response.json(await leaderboardReply(opts),{headers:{'Cache-Control':'no-store'}});
       const text=await commandReply(opts);
       return Response.json({status:'reply',text});
     }

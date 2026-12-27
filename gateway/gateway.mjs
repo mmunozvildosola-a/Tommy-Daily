@@ -56,7 +56,7 @@ async function drain(){
       if(!destination)continue;
       const dryRun=destination===testGroupId?testRun:null;
       try{
-        const replyImage=async(key,image,caption)=>{if(!connected||key.remoteJid!==destination)throw Error('Disconnected');await active.sendMessage(destination,{image,mimetype:'image/png',...(caption?{caption}:{})},{quoted:msg});console.log('Stats image: sent');};
+        const replyImage=async(key,image,caption)=>{if(!connected||key.remoteJid!==destination)throw Error('Disconnected');await active.sendMessage(destination,{image,mimetype:'image/png',...(caption?{caption}:{})},{quoted:msg});console.log('Command image: sent');};
         const result=await processMessage({msg,groupId:destination,baseUrl,token,readImage:imageText,anchors,dryRun,replyImage},
           async(key,emoji)=>{if(!connected||key.remoteJid!==destination)throw Error('Disconnected');await active.sendMessage(destination,{react:{text:emoji,key}});},
           async(key,text)=>{if(!connected||key.remoteJid!==destination)throw Error('Disconnected');await active.sendMessage(destination,{text},{quoted:msg});});
@@ -118,7 +118,7 @@ process.once('SIGINT',stop);process.once('SIGTERM',stop);
 if(!discover&&!identify&&reports)timer=setInterval(async ()=>{
   if(!connected||reportBusy||stopping)return;
   reportBusy=true;
-  try{const result=await reportTick({baseUrl,token,groupId,sendText:async(id,text)=>{if(!connected||id!==groupId)throw Error('Disconnected');await active.sendMessage(id,{text});},fetcher:(url,options)=>fetch(url,{...options,signal:AbortSignal.timeout(10000)})});if(result==='sent')console.log('Daily report sent.');}
+  try{const result=await reportTick({baseUrl,token,groupId,sendText:async(id,text)=>{if(!connected||id!==groupId)throw Error('Disconnected');await active.sendMessage(id,{text});},sendImage:async(id,image)=>{if(!connected||id!==groupId)throw Error('Disconnected');await active.sendMessage(id,{image,mimetype:'image/png'});},fetcher:(url,options)=>fetch(url,{...options,signal:AbortSignal.timeout(10000)})});if(result==='sent')console.log('Daily report sent.');}
   catch{console.error('Report failed. Check report state before retrying manually.');}
   finally{reportBusy=false;}
 },1000);

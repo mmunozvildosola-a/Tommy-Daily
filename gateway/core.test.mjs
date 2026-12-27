@@ -188,3 +188,15 @@ test('Orbs image with valid total caption still enriches matching per-color brea
  assert.equal(await ingest({...options,msg:input,readImage:async()=>{throw Error('unreadable')},fetcher}),'duplicate');
  assert.equal(data.text,caption);
 });
+
+test('leaderboard commands use images in both groups and preserve dry-run label',async()=>{
+ const png=Buffer.from([137,80,78,71,13,10,26,10,1]);
+ const fetcher=async()=>Response.json({status:'reply',text:'fallback',image:{mimeType:'image/png',base64:png.toString('base64')}});
+ for(const command of ['daily','monthly','yearly']){
+  for(const dryRun of [null,createDryRun()]){
+   const sent=[];const m={...msg,message:{conversation:'!'+command}};
+   assert.equal(await processMessage({...options,msg:m,dryRun,fetcher,replyImage:async(key,bytes,caption)=>sent.push({key,bytes,caption})},async()=>assert.fail('unexpected reaction'),async()=>assert.fail('no text')),'replied');
+   assert.equal(sent.length,1);assert.equal(sent[0].key.remoteJid,groupId);assert.ok(sent[0].bytes.equals(png));assert.equal(Boolean(sent[0].caption),Boolean(dryRun));
+  }
+ }
+});
