@@ -46,3 +46,23 @@ test('period closing worker sends caption in the same image at 23:59 Chile, neve
   assert.deepEqual(actions,['claim']);assert.equal(sent.length,0);
  }
 });
+
+import {sendClosingPreviews} from '../lib/report.js';
+import {POST as reportRoute} from '../app/api/gateway/report/route.js';
+test('authorized rehearsal sends three labeled reports only to test group, never claims schedule, repeat suppressed',async()=>{
+ const requestId='2026-12-27-123456abcdef',testGroup='555@g.us',productionGroup='123@g.us',sent=[],calls=[],marks=new Set();
+ const opts={requestId,testGroup,productionGroup,token:'x',baseUrl:'https://example.test',now:()=>new Date('2026-12-27T16:00:00Z'),alreadyAttempted:async p=>marks.has(p),reserve:async p=>{if(marks.has(p))return false;marks.add(p);return true},fetcher:async(_u,o)=>{const p=JSON.parse(o.body);calls.push(p);assert.equal(p.groupId,testGroup);return Response.json(p.action==='preview'?{status:'reply',text:'fallback',image,caption:p.period==='daily'?undefined:'champion'}:{status:'sent'})},sendImage:async(...args)=>sent.push(args),sendText:async()=>assert.fail('unexpected text')};
+ assert.deepEqual(await sendClosingPreviews(opts),['daily','monthly','yearly']);
+ assert.equal(sent.length,3);assert.ok(sent.every(([id,b,c])=>id===testGroup&&b.equals(png)&&c.includes('PRUEBA')));
+ assert.deepEqual(calls.map(p=>p.action),['preview','previewAck','preview','previewAck','preview','previewAck']);
+ assert.deepEqual(await sendClosingPreviews(opts),[]);assert.equal(sent.length,3);
+ assert.deepEqual(await sendClosingPreviews({...opts,testGroup:productionGroup}),[]);
+ assert.deepEqual(await sendClosingPreviews({...opts,requestId:'2026-12-26-123456abcdef'}),[]);
+});
+test('preview API rejects production group or wrong credentials before accessing the database',async()=>{
+ const keys=['GATEWAY_TOKEN','WHATSAPP_GROUP_ID','WHATSAPP_TEST_GROUP_ID'],old=keys.map(k=>process.env[k]);
+ Object.assign(process.env,{GATEWAY_TOKEN:'a'.repeat(40),WHATSAPP_GROUP_ID:'123@g.us',WHATSAPP_TEST_GROUP_ID:'555@g.us'});
+ const req=(group,token='a'.repeat(40))=>new Request('https://example.test',{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify({action:'preview',groupId:group,requestId:'2026-12-27-123456abcdef',period:'yearly'})});
+ try{assert.equal((await reportRoute(req('123@g.us'))).status,403);assert.equal((await reportRoute(req('999@g.us'))).status,403);assert.equal((await reportRoute(req('555@g.us','bad'))).status,401);}
+ finally{keys.forEach((k,i)=>old[i]===undefined?delete process.env[k]:process.env[k]=old[i]);}
+});

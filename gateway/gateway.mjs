@@ -4,10 +4,10 @@ import pino from 'pino';
 import {createWorker} from 'tesseract.js';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
-import {mkdir} from 'node:fs/promises';
+import {mkdir,access,writeFile} from 'node:fs/promises';
 import {processMessage,groupJid,selectMessage,MAX_IMAGE,createDryRun,messageGroup} from './core.mjs';
-import {reportTick} from '../lib/report.js';
-import {defaults} from '../lib/games.js';
+import {reportTick,sendClosingPreviews,validPreviewRequest} from '../lib/report.js';
+import {defaults,dayAt} from '../lib/games.js';
 import {enrichOrbsOCR} from './orbs-image.mjs';
 const discover=process.argv.includes('--discover'),identify=process.argv.includes('--identify');
 const groupId=process.env.WHATSAPP_GROUP_ID||'';
@@ -26,6 +26,27 @@ await mkdir(authDir,{recursive:true,mode:0o700});
 const {state,saveCreds}=await useMultiFileAuthState(authDir);
 const logger=pino({level:'silent'});
 let active,connected=false,stopping=false,working=false,reportBusy=false,worker,workerIdleTimer,queue=[],timer,reconnect,attempts=0;
+// Optional one-shot deployment rehearsal. Only new marker files in the persistent
+// session volume are touched; no WhatsApp authentication files are read or changed.
+const previewRequest=process.env.REPORT_PREVIEW_REQUEST||'';
+let previewBusy=false;
+async function rehearseClosings(){
+  if(previewBusy||!validPreviewRequest(previewRequest,dayAt())||!testGroupId||testGroupId===groupId)return;
+  previewBusy=true;
+  const marker=period=>resolve(authDir,'.report-preview-'+previewRequest+'-'+period);
+  try{
+    const sent=await sendClosingPreviews({
+      baseUrl,token,productionGroup:groupId,testGroup:testGroupId,requestId:previewRequest,
+      alreadyAttempted:async period=>{try{await access(marker(period));return true}catch(e){if(e.code==='ENOENT')return false;throw e}},
+      reserve:async period=>{try{await writeFile(marker(period),'attempted',{flag:'wx',mode:0o600});return true}catch(e){if(e.code==='EEXIST')return false;throw e}},
+      sendImage:async(id,image,caption)=>{if(!connected||id!==testGroupId)throw Error('Disconnected');await active.sendMessage(id,{image,mimetype:'image/png',caption});},
+      sendText:async(id,text)=>{if(!connected||id!==testGroupId)throw Error('Disconnected');await active.sendMessage(id,{text});},
+      fetcher:(url,options)=>fetch(url,{...options,signal:AbortSignal.timeout(15000)})
+    });
+    if(sent.length)console.log('Closing report previews sent:',sent.join(', '));
+  }catch{console.error('Closing report preview interrupted. Check test group before retrying.');}
+  finally{previewBusy=false;}
+}
 function releaseIdleWorker(){
   clearTimeout(workerIdleTimer);
   if(!worker||stopping)return;
@@ -86,7 +107,7 @@ async function connect(){
         // Discovery is read-only and exits after showing the list.
         await stop();
       }else if(identify)console.log('Identification mode. Send a message to the selected test group. Sender IDs are output locally only.');
-      else{console.log('Listening to production group. Automatic reports:',reports?'ON':'OFF');if(testGroupId)console.log('Listening to test group. Dry run: ON. Database writes: OFF.');}
+      else{console.log('Listening to production group. Automatic reports:',reports?'ON':'OFF');if(testGroupId)console.log('Listening to test group. Dry run: ON. Database writes: OFF.');void rehearseClosings();}
     }
     if(connection==='close'){
       connected=false;

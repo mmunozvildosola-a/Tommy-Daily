@@ -2,13 +2,24 @@ import {after} from 'next/server.js';
 import {shift} from '../../../../lib/games.js';
 import {syncMaptapDay} from '../../../../lib/maptap-sync.js';
 import {db,gatewayAuthorized,fail,body,HttpError,today} from '../../../../lib/server.js';
-import {closingPeriod} from '../../../../lib/report.js';
+import {closingPeriod,validPreviewRequest} from '../../../../lib/report.js';
 import {leaderboardReply} from '../../../../lib/leaderboard-reply.js';
 export const dynamic='force-dynamic';
 export async function POST(request){
   try{
     if(!gatewayAuthorized(request))throw new HttpError(401,'No autorizado.');
     const input=await body(request);
+    if(['preview','previewAck'].includes(input?.action)){
+      const test=process.env.WHATSAPP_TEST_GROUP_ID, production=process.env.WHATSAPP_GROUP_ID;
+      if(!test||test===production||input.groupId!==test)throw new HttpError(403,'Grupo de prueba no autorizado.');
+      const date=today();
+      if(!['daily','monthly','yearly'].includes(input.period)||!validPreviewRequest(input.requestId,date))throw new HttpError(400,'Prueba no válida.');
+      if(input.action==='previewAck'){
+        console.log('REPORT_PREVIEW_SENT '+input.requestId+' '+input.period);
+        return Response.json({status:'sent'});
+      }
+      return Response.json(await leaderboardReply({command:input.period,client:db(),date,closing:true}),{headers:{'Cache-Control':'no-store'}});
+    }
     if(!process.env.WHATSAPP_GROUP_ID||input?.groupId!==process.env.WHATSAPP_GROUP_ID)throw new HttpError(403,'Grupo no autorizado.');
     const client=db();
     if(input.action==='ack'){
