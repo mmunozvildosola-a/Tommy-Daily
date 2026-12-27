@@ -44,14 +44,22 @@ test('demo data separate from real; samples for selected date',()=>{
   assert.equal(summarize(rows,'daily',day).orbs.length,0);
   assert.equal(validateSubmission(samples('2026-12-25').krillion,'2026-12-25').score.puzzle,'163');
 });
-test('gateway rejects absent or wrong credentials',()=>{
-  const old=process.env.GATEWAY_TOKEN;
+test('gateway accepts distinct PC and Railway credentials; rejects absent, short and wrong credentials',()=>{
+  const keys=['GATEWAY_TOKEN','RAILWAY_GATEWAY_TOKEN'];
+  const old=keys.map(k=>process.env[k]);
   process.env.GATEWAY_TOKEN='a'.repeat(40);
+  process.env.RAILWAY_GATEWAY_TOKEN='c'.repeat(64);
+  const authorized=token=>gatewayAuthorized(new Request('http://localhost',{headers:token?{authorization:'Bearer '+token}:{}}));
   try{
-    assert.equal(gatewayAuthorized(new Request('http://localhost')),false);
-    assert.equal(gatewayAuthorized(new Request('http://localhost',{headers:{authorization:'Bearer '+'b'.repeat(40)}})),false);
-    assert.equal(gatewayAuthorized(new Request('http://localhost',{headers:{authorization:'Bearer '+'a'.repeat(40)}})),true);
-  }finally{if(old===undefined)delete process.env.GATEWAY_TOKEN;else process.env.GATEWAY_TOKEN=old;}
+    assert.equal(authorized(''),false);
+    assert.equal(authorized('b'.repeat(40)),false);
+    assert.equal(authorized('a'.repeat(40)),true);
+    assert.equal(authorized('c'.repeat(64)),true);
+    process.env.RAILWAY_GATEWAY_TOKEN='short';
+    assert.equal(authorized('short'),false);
+    delete process.env.GATEWAY_TOKEN;
+    assert.equal(authorized('a'.repeat(40)),false);
+  }finally{keys.forEach((k,i)=>{if(old[i]===undefined)delete process.env[k];else process.env[k]=old[i];});}
 });
 
 import {formatReport,inReportWindow,reportTick} from '../lib/report.js';
