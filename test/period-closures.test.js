@@ -15,7 +15,7 @@ test('calendar selects exactly one report, with year end precedence and leap yea
 test('celebration uses all overall winners, handles ties and excludes lower ranked players',()=>{
  const rows=[{name:'A',rank:1},{name:'B',rank:1},{name:'C',rank:3}];
  assert.match(closingCelebration('2026-12-31','yearly',rows),/¡A y B ganaron el año 2026!/);
- assert.match(closingCelebration('2027-02-28','monthly',[rows[0],rows[2]]),/¡A ganó la liga de febrero de 2027!/);
+ assert.match(closingCelebration('2027-02-28','monthly',[rows[0],rows[2]]),/¡A ganó la liga de Febrero de 2027!/);
  assert.doesNotMatch(closingCelebration('2026-12-31','yearly',rows),/\bC\b/);
  assert.equal(closingCelebration('2026-12-30','daily',rows),'');
  assert.match(closingCelebration('2026-12-31','yearly',[]),/Sin resultados/);

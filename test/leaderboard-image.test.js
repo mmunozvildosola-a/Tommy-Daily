@@ -28,13 +28,14 @@ test('closing image adds rank movement, manual report has no movement, includes 
  assert.ok(!closing.some(n=>n.props.children==='E'));
  assert.ok(closing.some(n=>n.props.stroke==='#70d68e'));
  assert.ok(closing.some(n=>n.props.stroke==='#ff747c'));
+ assert.ok(closing.some(n=>n.props.children==='Posición mensual al cierre · cambio respecto de ayer'));
  const manual=nodes(leaderboardImageElement(date,'daily',{...tables,overall:board}).element);
  assert.ok(!manual.some(n=>n.props.children==='Pos. mes'));
  for(const p of ['monthly','yearly'])assert.ok(nodes(leaderboardImageElement(date,p,{...tables,overall:board}).element).some(n=>n.props.children==='E'));
 });
 test('season congratulations are included in the image header only on closing reports',()=>{
  for(const p of ['monthly','yearly']){
-  const message='🏆 ¡A y B ganaron '+(p==='yearly'?'el año 2026!':'la liga de diciembre de 2026!')+' 🎉';
+  const message='🏆 ¡A y B ganaron '+(p==='yearly'?'el año 2026!':'la liga de Diciembre de 2026!')+' 🎉';
   const manual=leaderboardImageElement(date,p,tables);
   const closing=leaderboardImageElement(date,p,tables,{celebration:message});
   const lines=nodes(closing.element).filter(n=>typeof n.props.children==='string'&&n.props.style?.fontWeight===800&&n.props.style?.color==='#edbf66');
@@ -46,6 +47,10 @@ test('season congratulations are included in the image header only on closing re
   assert.ok(nodes(closing.element).some(n=>n.props.children===label));
   assert.ok(!nodes(closing.element).some(n=>typeof n.props.children==='string'&&n.props.children.includes(' · al ')));
   assert.ok(closing.height>manual.height);
+  for(const reminder of ['10 pts por jugar + 10 por cada rival superado','1.º y podios: posiciones generales diarias con rivales']){
+   assert.ok(nodes(manual.element).some(n=>n.props.children===reminder));
+   assert.ok(!nodes(closing.element).some(n=>n.props.children===reminder));
+  }
   assert.ok(!nodes(manual.element).some(n=>n.props.style?.fontWeight===800&&n.props.style?.color==='#edbf66'));
  }
 });
@@ -65,7 +70,7 @@ test('real report images for all periods, closing and full 20-player roster are 
  const roster=Array.from({length:20},(_,i)=>({name:'Player '+i,id:String(i),rank:i+1,total:1000-i*10,victories:i,podiums:i+1}));
  const full=Object.fromEntries(['overall','krillion','magnitudle','maptap','orbs'].map(g=>[g,roster]));
  for(const [p,t] of [['daily',tables],['daily',{...tables,overall:board}],['monthly',full],['yearly',full]]){
-  const bytes=await renderLeaderboardImage(date,p,t,{celebration:p==='daily'?'':'🏆 ¡Player 0 ganó la liga de diciembre de 2026! 🎉'});
+  const bytes=await renderLeaderboardImage(date,p,t,{celebration:p==='daily'?'':'🏆 ¡Player 0 ganó la liga de Diciembre de 2026! 🎉'});
   assert.ok(bytes.subarray(0,8).equals(png.subarray(0,8)));
   assert.equal(bytes.readUInt32BE(16),1080);assert.ok(bytes.length<2*1024*1024);
   assert.ok(bytes.readUInt32BE(20)<=4096);
