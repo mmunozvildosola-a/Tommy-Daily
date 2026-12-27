@@ -2,6 +2,7 @@ import {after} from 'next/server.js';
 import {shift} from '../../../../lib/games.js';
 import {syncMaptapDay} from '../../../../lib/maptap-sync.js';
 import {db,gatewayAuthorized,fail,body,HttpError,today} from '../../../../lib/server.js';
+import {closingPeriod} from '../../../../lib/report.js';
 import {leaderboardReply} from '../../../../lib/leaderboard-reply.js';
 export const dynamic='force-dynamic';
 export async function POST(request){
@@ -23,7 +24,8 @@ export async function POST(request){
     if(error)throw error;
     const claim=data?.[0];
     if(!claim)return Response.json({status:'pending'});
-    const report=await leaderboardReply({command:'daily',client,date:claim.report_date,closing:true});
-    return Response.json({claimId:claim.claim_id,date:claim.report_date,text:report.text,...(report.image?{image:report.image}:{})});
+    const period=closingPeriod(claim.report_date);
+    const report=await leaderboardReply({command:period,client,date:claim.report_date,closing:true});
+    return Response.json({claimId:claim.claim_id,date:claim.report_date,period,text:report.text,...(report.image?{image:report.image}:{}),...(report.caption?{caption:report.caption}:{})});
   }catch(e){return fail(e)}
 }

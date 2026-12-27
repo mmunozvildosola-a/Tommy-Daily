@@ -118,7 +118,7 @@ process.once('SIGINT',stop);process.once('SIGTERM',stop);
 if(!discover&&!identify&&reports)timer=setInterval(async ()=>{
   if(!connected||reportBusy||stopping)return;
   reportBusy=true;
-  try{const result=await reportTick({baseUrl,token,groupId,sendText:async(id,text)=>{if(!connected||id!==groupId)throw Error('Disconnected');await active.sendMessage(id,{text});},sendImage:async(id,image)=>{if(!connected||id!==groupId)throw Error('Disconnected');await active.sendMessage(id,{image,mimetype:'image/png'});},fetcher:(url,options)=>fetch(url,{...options,signal:AbortSignal.timeout(10000)})});if(result==='sent')console.log('Daily report sent.');}
+  try{const result=await reportTick({baseUrl,token,groupId,sendText:async(id,text)=>{if(!connected||id!==groupId)throw Error('Disconnected');await active.sendMessage(id,{text});},sendImage:async(id,image,caption)=>{if(!connected||id!==groupId)throw Error('Disconnected');await active.sendMessage(id,{image,mimetype:'image/png',...(caption?{caption}:{})});},fetcher:(url,options)=>fetch(url,{...options,signal:AbortSignal.timeout(10000)})});if(result==='sent')console.log('Closing report sent.');}
   catch{console.error('Report failed. Check report state before retrying manually.');}
   finally{reportBusy=false;}
 },1000);
