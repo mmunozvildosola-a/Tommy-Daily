@@ -2,6 +2,7 @@ import {validateSubmission} from '../lib/submission.js';
 import {dayAt,defaults} from '../lib/games.js';
 import {registrationCommand,publicAlias} from '../lib/identity.js';
 import {parseStatsCommand} from '../lib/stats-command.js';
+import {copeForGroup} from '../lib/cope.js';
 export const MAX_IMAGE=8*1024*1024;
 export function groupJid(s){return typeof s==='string'&&/^\d+(?:-\d+)?@g\.us$/.test(s)}
 export function senderJid(s){
@@ -94,14 +95,16 @@ export async function ingest({msg,groupId,baseUrl,token,readImage,fetcher=fetch,
 // A failed reaction must never rerun or undo a saved score.
 export function queryCommand(value){
   const stats=parseStatsCommand(value);if(stats)return stats;
-  const match=typeof value==='string'&&value.trim().match(/^!(help|daily|monthly|yearly|records|web)$/i);
+  const match=typeof value==='string'&&value.trim().match(/^!(help|daily|monthly|yearly|records|web|cope)$/i);
   return match?match[1].toLowerCase():null;
 }
 export async function processMessage(options,react,reply){
   const selected=selectMessage(options.msg,options.groupId);
   const query=selected&&!selected.image?queryCommand(selected.text):null;
   let result;
-  if(query){
+  if(query==='cope'){
+    try{await reply(options.msg.key,copeForGroup(options.groupId));result='replied';}catch{result='failed';}
+  }else if(query){
     try{
       const response=await (options.fetcher||fetch)(options.baseUrl.replace(/\/$/,'')+'/api/gateway',{method:'POST',headers:{Authorization:'Bearer '+options.token,'Content-Type':'application/json'},body:JSON.stringify({action:'command',command:query,groupId:options.groupId,senderId:selected.sender,alternateSenderId:selected.alternateSenderId}),signal:AbortSignal.timeout(15000)});
       if(response.ok){

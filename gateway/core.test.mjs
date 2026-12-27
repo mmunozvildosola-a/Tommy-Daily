@@ -162,3 +162,15 @@ test('stats aliases dispatch exact game and image replies stay in originating gr
  assert.equal(await processMessage({...options,msg:m,fetcher,replyImage:async()=>{throw Error('send failure')}},async()=>assert.fail('no reaction'),async(_k,t)=>replies.push(t)),'replied');
  assert.deepEqual(replies,['fallback']);
 });
+
+test('cope works in both groups without API calls, score writes, or registration',async()=>{
+ const forbidden=async()=>assert.fail('unexpected API call or reaction');
+ const replies=[];
+ for(const [group,dryRun] of [[groupId,null],['555@g.us',createDryRun()]]){
+  const m={...msg,key:{...msg.key,remoteJid:group},message:{conversation:'!COPE'}};
+  assert.equal(await processMessage({...options,groupId:group,dryRun,msg:m,fetcher:forbidden},forbidden,async(key,text)=>replies.push([key,text])),'replied');
+  assert.equal(await processMessage({...options,groupId:'999@g.us',msg:m,fetcher:forbidden},forbidden,forbidden),'ignored');
+ }
+ assert.equal(replies.length,2);
+ assert.ok(replies.every(([key,text])=>key.remoteJid&&text.includes('Universidad de Copium')));
+});

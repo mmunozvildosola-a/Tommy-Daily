@@ -21,8 +21,8 @@ export async function POST(request){
     if(!whatsappSender(input.senderId)||(input.alternateSenderId!=null&&!whatsappSender(input.alternateSenderId)))throw new HttpError(400,'Remitente no válido.');
     if(input.action==='command'){
       if(!commands.includes(input.command)&&!acceptedStatsCommands.includes(input.command))throw new HttpError(400,'Comando no válido.');
-      const client=['help','web'].includes(input.command)?null:db();
-      const opts={command:input.command,client,date:today(),senderId:input.senderId,alternateSenderId:input.alternateSenderId};
+      const client=['help','web','cope'].includes(input.command)?null:db();
+      const opts={command:input.command,client,date:today(),senderId:input.senderId,alternateSenderId:input.alternateSenderId,groupId:input.groupId};
       if(acceptedStatsCommands.includes(input.command))return Response.json(await statsReply(opts),{headers:{'Cache-Control':'no-store'}});
       const text=await commandReply(opts);
       return Response.json({status:'reply',text});

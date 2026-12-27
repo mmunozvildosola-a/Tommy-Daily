@@ -47,3 +47,5 @@ Configura `WHATSAPP_TEST_GROUP_ID` en el gateway y en el backend (distinto de `W
 ### Estadísticas en imagen
 
 `!stats` (o `!stats games`) muestra los cuatro juegos, Games / Avg / PB del mes y año, y los puntajes de los últimos 30 días. `!stats krill`, `!stats size`, `!stats map` y `!stats orbs` muestran el gráfico anual y estadísticas específicas de cada juego. El backend genera PNG con Next.js; si falla la generación o el envío de imagen se devuelve texto. En el grupo de prueba se consultan los datos oficiales sin escribir en la base de datos.
+
+`!cope` devuelve una de 100 excusas ficticias, sin llamadas al backend ni a la base de datos. Cada grupo recorre su propia bolsa aleatoria sin repeticiones hasta agotarla; se reinicia con el proceso.
