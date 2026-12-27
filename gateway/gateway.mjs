@@ -22,15 +22,27 @@ const anchors=Object.fromEntries(Object.entries(defaults).map(([g,v])=>[g,{date:
 await mkdir(authDir,{recursive:true,mode:0o700});
 const {state,saveCreds}=await useMultiFileAuthState(authDir);
 const logger=pino({level:'silent'});
-let active,connected=false,stopping=false,working=false,reportBusy=false,worker,queue=[],timer,reconnect,attempts=0;
+let active,connected=false,stopping=false,working=false,reportBusy=false,worker,workerIdleTimer,queue=[],timer,reconnect,attempts=0;
+function releaseIdleWorker(){
+  clearTimeout(workerIdleTimer);
+  if(!worker||stopping)return;
+  workerIdleTimer=setTimeout(async()=>{
+    const idle=worker;worker=undefined;
+    if(idle)await idle.terminate().catch(()=>{});
+  },120000);
+  workerIdleTimer.unref?.();
+}
 async function imageText(msg){
-  const bytes=await downloadMediaMessage(msg,'buffer',{}, {logger});
-  if(!Buffer.isBuffer(bytes)||bytes.length>MAX_IMAGE) return '';
-  if(!worker)worker=await createWorker('eng',1,{langPath:fileURLToPath(new URL('./node_modules/@tesseract.js-data/eng/4.0.0_best_int',import.meta.url)),cacheMethod:'none',gzip:true});
-  const {data}=await worker.recognize(bytes);
-  if(!/\bdaily\s*orbs\b/i.test(data.text))return data.text;
-  // Only request the color raster for plausible Daily Orbs screenshots.
-  try{const color=await worker.recognize(bytes,{}, {text:false,imageColor:true});return enrichOrbsOCR(data.text,color.data.imageColor);}catch{return data.text;}
+  clearTimeout(workerIdleTimer);
+  try{
+    const bytes=await downloadMediaMessage(msg,'buffer',{}, {logger});
+    if(!Buffer.isBuffer(bytes)||bytes.length>MAX_IMAGE) return '';
+    if(!worker)worker=await createWorker('eng',1,{langPath:fileURLToPath(new URL('./node_modules/@tesseract.js-data/eng/4.0.0_best_int',import.meta.url)),cacheMethod:'none',gzip:true});
+    const {data}=await worker.recognize(bytes);
+    if(!/\bdaily\s*orbs\b/i.test(data.text))return data.text;
+    // Only request the color raster for plausible Daily Orbs screenshots.
+    try{const color=await worker.recognize(bytes,{}, {text:false,imageColor:true});return enrichOrbsOCR(data.text,color.data.imageColor);}catch{return data.text;}
+  }finally{releaseIdleWorker();}
 }
 async function drain(){
   if(working)return;working=true;
@@ -80,7 +92,7 @@ async function connect(){
   });
 }
 async function stop(){
-  if(stopping)return;stopping=true;connected=false;clearTimeout(reconnect);clearInterval(timer);
+  if(stopping)return;stopping=true;connected=false;clearTimeout(reconnect);clearInterval(timer);clearTimeout(workerIdleTimer);
   queue=[];if(active)active.end(undefined);
   if(worker)await worker.terminate().catch(()=>{});
   process.exit(0);

@@ -1,0 +1,11 @@
+.git
+**/node_modules
+.next
+**/.env
+**/.env.*
+**/.wa-auth
+**/.wa-auth*
+.vercel
+public
+preview
+**/npm-debug.log*
