@@ -151,12 +151,12 @@ test('stats aliases dispatch exact game and image replies stay in originating gr
  const png=Buffer.from([137,80,78,71,13,10,26,10,1,2,3]);
  const sent=[],payloads=[];
  const fetcher=async(_url,opts)=>{payloads.push(JSON.parse(opts.body));return Response.json({status:'reply',text:'fallback',image:{mimeType:'image/png',base64:png.toString('base64')}})};
- for(const cmd of ['!stats','!stats games','!stats Krillion','!stats Size It Up','!stats MapTap','!stats Daily Orbs']){
+ for(const cmd of ['!stats','!stats games','!stats Krill','!stats Size','!stats Map','!stats Orbs','!stats Krillion','!stats Size It Up','!stats MapTap','!stats Daily Orbs']){
   const m={...msg,message:{conversation:cmd}};
   assert.equal(await processMessage({...options,msg:m,fetcher,replyImage:async(key,im,caption)=>{sent.push([key,im,caption])}},async()=>assert.fail('no reaction'),async()=>assert.fail('no text')),'replied');
  }
- assert.deepEqual(payloads.map(x=>x.command),['stats','stats','stats krillion','stats magnitudle','stats maptap','stats orbs']);
- assert.equal(sent.length,6);assert.ok(sent.every(([k,b])=>k.remoteJid===groupId&&b.equals(png)));
+ assert.deepEqual(payloads.map(x=>x.command),['stats','stats','stats krill','stats size','stats map','stats orbs','stats krill','stats size','stats map','stats orbs']);
+ assert.equal(sent.length,10);assert.ok(sent.every(([k,b])=>k.remoteJid===groupId&&b.equals(png)));
  const m={...msg,message:{conversation:'!stats orbs'}};
  const replies=[];
  assert.equal(await processMessage({...options,msg:m,fetcher,replyImage:async()=>{throw Error('send failure')}},async()=>assert.fail('no reaction'),async(_k,t)=>replies.push(t)),'replied');

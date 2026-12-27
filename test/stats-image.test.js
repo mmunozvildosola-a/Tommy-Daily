@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {profileStats} from '../lib/profile.js';
-import {renderStatsImage,chartPoints} from '../lib/stats-image.js';
+import {renderStatsImage,chartPoints,statsImageElement,statsReportGames} from '../lib/stats-image.js';
 import {statsReply} from '../lib/stats-reply.js';
 const date='2026-12-27';
 const player={public_id:'private-test-id',name:'Example',published:true};
@@ -12,8 +12,8 @@ test('charts preserve zero, max and actual dates; no fabricated points',()=>{
  assert.deepEqual(p.points.map(x=>[x.x,x.y]),[[50,100],[100,0]]);
  assert.equal(chartPoints('orbs',[],date,date,100,100).points.length,0);
 });
-test('all image reports render valid bounded PNGs, even with missing stats',async()=>{
- const profile=profileStats(player,rows,date);
+test('all image reports render valid bounded PNGs with registered scores and missing round details',async()=>{
+ const profile=profileStats(player,[...rows,...['krillion','magnitudle','maptap'].map(game=>({game,score:100,played_on:date,opponents:[]}))],date);
  for(const g of [null,'krillion','magnitudle','maptap','orbs']){
   const png=await renderStatsImage(profile,g);
   assert.ok(png.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])));
@@ -28,6 +28,18 @@ test('authenticated image response uses exact linked profile and handles rendere
  const r=await statsReply({...opts,renderer:async(profile,game)=>{assert.equal(game,'orbs');assert.equal(profile.periods.yearly.games.orbs.average,6);return Buffer.from([137,80,78,71,13,10,26,10,1])}});
  assert.equal(r.image.mimeType,'image/png');assert.match(r.text,/Avg 6/);assert.doesNotMatch(JSON.stringify(r),/private-test-id|1@lid/);
  assert.equal(calls[0][0],'player_profile_rows');assert.equal(calls[0][1].p_public_id,player.public_id);
+ const absent=await statsReply({...opts,command:'stats map',renderer:async()=>assert.fail('must not render empty game')});
+ assert.equal(absent.image,undefined);assert.match(absent.text,/No tienes resultados registrados en MapTap/);
  const fallback=await statsReply({...opts,renderer:async()=>{throw Error('test')}});
  assert.equal(fallback.status,'reply');assert.equal(fallback.image,undefined);
+});
+
+test('games with no historical results are omitted; zero scores still count',()=>{
+ const profile=profileStats(player,rows,date);
+ assert.deepEqual(statsReportGames(profile),['orbs']);
+ assert.deepEqual(statsReportGames(profile,'maptap'),[]);
+ assert.equal(statsImageElement(profile).height,624);
+ const zero=profileStats(player,[rows[0]],date);
+ assert.deepEqual(statsReportGames(zero),['orbs']);
+ assert.throws(()=>statsImageElement(profile,'maptap'),/No games/);
 });
