@@ -39,3 +39,7 @@ La actualización de estadísticas conserva también el desglose de las cuatro c
 
 ## Railway deployment
 The repository has a gateway-only Dockerfile at `gateway/Dockerfile` with the repository root as its build context. The cloud entrypoint defaults to standby, checks the public dashboard's connection, and does not connect to WhatsApp. Attach a persistent volume at `/data`; the cloud entrypoint refuses to activate without that mount. Set the same private `GATEWAY_TOKEN` and exact `WHATSAPP_GROUP_ID` in Railway Variables, not source code. To migrate safely, stop the PC gateway first, then set `GATEWAY_ACTIVE=true`, `ENABLE_REPORTS=true` and deploy. Scan the new link-device QR from the dedicated SIM's WhatsApp using private logs. Auth state is stored in `/data/.wa-auth`; never publish the QR or authentication files. One instance only. If rolling back to the PC, disable the Railway gateway first. Do not expose a public domain or port. The OCR worker terminates after two minutes without image processing to reduce idle memory.
+
+### Grupo de pruebas opcional
+
+Configura `WHATSAPP_TEST_GROUP_ID` en el gateway y en el backend (distinto de `WHATSAPP_GROUP_ID`). Los resultados y registros del grupo de pruebas se simulan exclusivamente en memoria; no se escriben en Supabase. Los duplicados y conflictos se detectan durante la sesión actual. Los comandos consultan datos oficiales en modo solo lectura y los reportes automáticos se envían únicamente al grupo de producción. Al reiniciar, se descartan los resultados simulados.

@@ -47,7 +47,25 @@ async function apiResult(response,register=false){
     return (register?['registered']:['saved','duplicate','conflict']).includes(data.status)?data.status:'unknown';
   }catch{return 'failed'}
 }
-export async function ingest({msg,groupId,baseUrl,token,readImage,fetcher=fetch,anchors=defaults,now=()=>new Date()}){
+// Ephemeral test results: no network or database calls. Bounded to avoid memory growth.
+export function createDryRun(){
+  const scores=new Map();
+  return {
+    score(sender,score){
+      const key=JSON.stringify([sender,score.game,score.date]);
+      if(scores.has(key))return scores.get(key)===score.score?'duplicate':'conflict';
+      if(scores.size>=2000)scores.delete(scores.keys().next().value);
+      scores.set(key,score.score);
+      return 'saved';
+    }
+  };
+}
+export function messageGroup(msg,production,test=''){
+  const group=msg?.key?.remoteJid;
+  return groupJid(production)&&group===production?production:
+    groupJid(test)&&test!==production&&group===test?test:null;
+}
+export async function ingest({msg,groupId,baseUrl,token,readImage,fetcher=fetch,anchors=defaults,now=()=>new Date(),dryRun=null}){
   const selected=selectMessage(msg,groupId);
   if(!selected)return 'ignored';
   let value=selected.text;
@@ -56,6 +74,7 @@ export async function ingest({msg,groupId,baseUrl,token,readImage,fetcher=fetch,
   const ids={groupId,senderId:selected.sender,alternateSenderId:selected.alternateSenderId};
   const send=async(payload)=>fetcher(baseUrl.replace(/\/$/,'')+'/api/gateway',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({...ids,...payload}),signal:AbortSignal.timeout(15000)});
   if(command){
+    if(dryRun)return 'registered';
     try{return await apiResult(await send({action:'register',name:command.name}),true)}catch{return 'failed'}
   }
   let ocr=false;
@@ -68,6 +87,7 @@ export async function ingest({msg,groupId,baseUrl,token,readImage,fetcher=fetch,
     if(!captionCandidate&&!looksLikeScore(value)&&!(ocr&&/\bdaily\s*orbs\b/i.test(value)&&/\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2}(?:st|nd|rd|th)?[,]?\s+\d{4}\b/i.test(value)))return 'ignored';
     return parsed.error.includes('30 días')?'denied':'unreadable';
   }
+  if(dryRun)return dryRun.score(selected.sender,parsed.score);
   try{return await apiResult(await send({action:'score',text:value,ocr,displayName:selected.displayName}))}catch{return 'failed'}
 }
 // A failed reaction must never rerun or undo a saved score.
@@ -85,7 +105,7 @@ export async function processMessage(options,react,reply){
       if(response.ok){
         const data=await response.json();
         if(data.status!=='reply'||typeof data.text!=='string'||!data.text.trim()||data.text.length>25000)result='failed';
-        else{await reply(options.msg.key,data.text);result='replied';}
+        else{await reply(options.msg.key,options.dryRun?'🧪 *Modo prueba — datos oficiales (solo lectura).*\n\n'+data.text:data.text);result='replied';}
       }else result=await apiResult(response);
     }catch{result='failed'}
   }else result=await ingest(options);

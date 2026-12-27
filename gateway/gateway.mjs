@@ -5,12 +5,15 @@ import {createWorker} from 'tesseract.js';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
 import {mkdir} from 'node:fs/promises';
-import {processMessage,groupJid,selectMessage,MAX_IMAGE} from './core.mjs';
+import {processMessage,groupJid,selectMessage,MAX_IMAGE,createDryRun,messageGroup} from './core.mjs';
 import {reportTick} from '../lib/report.js';
 import {defaults} from '../lib/games.js';
 import {enrichOrbsOCR} from './orbs-image.mjs';
 const discover=process.argv.includes('--discover'),identify=process.argv.includes('--identify');
 const groupId=process.env.WHATSAPP_GROUP_ID||'';
+const testGroupId=process.env.WHATSAPP_TEST_GROUP_ID||'';
+if(testGroupId&&(!groupJid(testGroupId)||testGroupId===groupId))throw Error('WHATSAPP_TEST_GROUP_ID must be a different valid group.');
+const testRun=createDryRun();
 const baseUrl=process.env.TOMMY_BASE_URL||'https://tommy-daily.vercel.app';
 const token=process.env.GATEWAY_TOKEN||'';
 const authDir=resolve(process.env.WHATSAPP_AUTH_DIR||'.wa-auth');
@@ -49,7 +52,19 @@ async function drain(){
   try{
     while(queue.length&&!stopping){
       const msg=queue.shift();
-      try{const result=await processMessage({msg,groupId,baseUrl,token,readImage:imageText,anchors},async(key,emoji)=>{if(!connected||key.remoteJid!==groupId)throw Error('Disconnected');await active.sendMessage(groupId,{react:{text:emoji,key}});},async(key,text)=>{if(!connected||key.remoteJid!==groupId)throw Error('Disconnected');await active.sendMessage(groupId,{text},{quoted:msg});});if(result==='replied')console.log('Command: replied');else if(result==='registered')console.log('Player: alias updated');else if(result==='invalid-alias')console.log('Player: invalid alias');else if(result!=='ignored')console.log('Score:',result);}
+      const destination=messageGroup(msg,groupId,testGroupId);
+      if(!destination)continue;
+      const dryRun=destination===testGroupId?testRun:null;
+      try{
+        const result=await processMessage({msg,groupId:destination,baseUrl,token,readImage:imageText,anchors,dryRun},
+          async(key,emoji)=>{if(!connected||key.remoteJid!==destination)throw Error('Disconnected');await active.sendMessage(destination,{react:{text:emoji,key}});},
+          async(key,text)=>{if(!connected||key.remoteJid!==destination)throw Error('Disconnected');await active.sendMessage(destination,{text},{quoted:msg});});
+        if(dryRun&&result!=='ignored')console.log('Test group (no database writes):',result);
+        else if(result==='replied')console.log('Command: replied');
+        else if(result==='registered')console.log('Player: alias updated');
+        else if(result==='invalid-alias')console.log('Player: invalid alias');
+        else if(result!=='ignored')console.log('Score:',result);
+      }
       catch{console.error('Score processing failed; resend the score if necessary.');}
     }
   }finally{working=false;}
@@ -70,7 +85,7 @@ async function connect(){
         // Discovery is read-only and exits after showing the list.
         await stop();
       }else if(identify)console.log('Identification mode. Send a message to the selected test group. Sender IDs are output locally only.');
-      else console.log('Listening to the configured group only. Automatic reports:',reports?'ON':'OFF');
+      else{console.log('Listening to production group. Automatic reports:',reports?'ON':'OFF');if(testGroupId)console.log('Listening to test group. Dry run: ON. Database writes: OFF.');}
     }
     if(connection==='close'){
       connected=false;
@@ -83,7 +98,8 @@ async function connect(){
   socket.ev.on('messages.upsert',({type,messages})=>{
     if(active!==socket||!connected||stopping||discover||type!=='notify')return;
     for(const msg of messages){
-      const selected=selectMessage(msg,groupId);
+      const destination=messageGroup(msg,groupId,identify?'':testGroupId);
+      const selected=destination?selectMessage(msg,destination):null;
       if(!selected)continue;
       if(identify){console.log('Sender ID (private, local only):',selected.sender);continue;}
       if(queue.length<100)queue.push(msg);

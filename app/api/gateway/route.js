@@ -10,7 +10,12 @@ export async function POST(request){
   try{
     if(!gatewayAuthorized(request))throw new HttpError(401,'No autorizado.');
     const input=await body(request);
-    if(!process.env.WHATSAPP_GROUP_ID||input?.groupId!==process.env.WHATSAPP_GROUP_ID)throw new HttpError(403,'Grupo no autorizado.');
+    const production=process.env.WHATSAPP_GROUP_ID;
+    const testGroup=process.env.WHATSAPP_TEST_GROUP_ID;
+    const isProduction=Boolean(production&&input?.groupId===production);
+    const isTest=Boolean(testGroup&&testGroup!==production&&input?.groupId===testGroup);
+    // Defense in depth: even a misconfigured gateway cannot submit test scores or aliases.
+    if(!isProduction&&!(isTest&&input?.action==='command'))throw new HttpError(403,'Grupo no autorizado.');
     if(!whatsappSender(input.senderId)||(input.alternateSenderId!=null&&!whatsappSender(input.alternateSenderId)))throw new HttpError(400,'Remitente no válido.');
     if(input.action==='command'){
       if(!commands.includes(input.command))throw new HttpError(400,'Comando no válido.');

@@ -111,3 +111,38 @@ test('Daily Orbs conversation has no reaction; valid share is saved and malforme
  assert.equal(await send(share.replace('🟠🟠','🟠🟠🟠🟠')),'unreadable');
  assert.deepEqual(reactions,['✅','🌀']);
 });
+
+import {createDryRun,messageGroup} from './core.mjs';
+test('production and test group route separately; other groups ignored',()=>{
+  const testId='555@g.us';
+  assert.equal(messageGroup(msg,groupId,testId),groupId);
+  assert.equal(messageGroup({...msg,key:{...msg.key,remoteJid:testId}},groupId,testId),testId);
+  assert.equal(messageGroup({...msg,key:{...msg.key,remoteJid:'999@g.us'}},groupId,testId),null);
+});
+test('test scores and aliases never call API; text, OCR, duplicates and conflicts simulate reactions',async()=>{
+  const dryRun=createDryRun(),reactions=[];
+  const fetcher=async()=>assert.fail('test mutation must not call API');
+  const react=async(_key,e)=>reactions.push(e);
+  const opts={...options,dryRun,fetcher};
+  assert.equal(await processMessage({...opts,msg},react),'saved');
+  assert.equal(await processMessage({...opts,msg},react),'duplicate');
+  const conflict={...msg,message:{conversation:'Size It Up #137\nScore: 125/500'}};
+  assert.equal(await processMessage({...opts,msg:conflict},react),'conflict');
+  const image={...msg,key:{...msg.key,participant:'999@lid'},message:{imageMessage:{fileLength:1000,mimetype:'image/jpeg'}}};
+  assert.equal(await processMessage({...opts,msg:image,readImage:async()=>msg.message.conversation},react),'saved');
+  assert.equal(await processMessage({...opts,msg:{...msg,message:{conversation:'!register Test Alias'}}},react),'registered');
+  assert.equal(await processMessage({...opts,msg:{...msg,message:{conversation:'Daily Orbs'}}},react),'ignored');
+  assert.deepEqual(reactions,['✅','❌','❌','✅','✅']);
+  assert.equal(await processMessage({...opts,dryRun:createDryRun(),msg},react),'saved');
+});
+test('test commands pass actual group ID and label official read-only data',async()=>{
+  const replies=[];
+  const fetcher=async(_url,opts)=>{
+    const input=JSON.parse(opts.body);
+    assert.equal(input.action,'command');assert.equal(input.groupId,groupId);
+    return Response.json({status:'reply',text:'Estadísticas'});
+  };
+  const m={...msg,message:{conversation:'!stats'}};
+  assert.equal(await processMessage({...options,dryRun:createDryRun(),msg:m,fetcher},async()=>assert.fail('unexpected reaction'),async(_key,t)=>replies.push(t)),'replied');
+  assert.match(replies[0],/Modo prueba.*solo lectura/);
+});
