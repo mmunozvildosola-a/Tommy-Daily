@@ -20,18 +20,19 @@ test('celebration uses all overall winners, handles ties and excludes lower rank
  assert.equal(closingCelebration('2026-12-30','daily',rows),'');
  assert.match(closingCelebration('2026-12-31','yearly',[]),/Sin resultados/);
 });
-test('automatic monthly/yearly report has full ranking and winner caption; command report does not',async()=>{
+test('automatic monthly/yearly report has full ranking and winner image header; command report does not',async()=>{
  const calls=[];
  const client={rpc:async(name,args)=>{calls.push(name);return {data:name==='overall_leaderboard_rows'?[{player_id:'a',name:'A',total:100,victories:2,podiums:3},{player_id:'b',name:'B',total:100,victories:1,podiums:3}]:[]}}};
  for(const [date,command] of [['2026-12-31','yearly'],['2027-02-28','monthly']]){
   calls.length=0;
-  const opts={date,command,client,renderer:async(_d,p,t)=>{assert.equal(p,command);assert.equal(t.overall.length,2);assert.ok(t.overall.every(r=>!r.monthly));return png}};
+  let celebration;
+  const opts={date,command,client,renderer:async(_d,p,t,options)=>{celebration=options.celebration;assert.equal(p,command);assert.equal(t.overall.length,2);assert.ok(t.overall.every(r=>!r.monthly));return png}};
   const auto=await leaderboardReply({...opts,closing:true});
-  assert.match(auto.caption,/A y B ganaron/);assert.ok(auto.text.startsWith(auto.caption));assert.equal(auto.image.mimeType,'image/png');
+  assert.match(celebration,/A y B ganaron/);const heading=celebration;assert.ok(auto.text.startsWith(heading));assert.equal(auto.caption,undefined);assert.equal(auto.image.mimeType,'image/png');
   assert.deepEqual(calls.sort(),['league_leaderboard_rows','overall_leaderboard_rows']);
-  const manual=await leaderboardReply(opts);assert.equal(manual.caption,undefined);assert.doesNotMatch(manual.text,/ganaron/);
+  const manual=await leaderboardReply(opts);assert.equal(manual.caption,undefined);assert.equal(celebration,'');assert.doesNotMatch(manual.text,/ganaron/);
   const fallback=await leaderboardReply({...opts,closing:true,renderer:async()=>{throw Error('test')}});
-  assert.ok(fallback.text.startsWith(auto.caption));assert.equal(fallback.image,undefined);
+  assert.ok(fallback.text.startsWith(heading));assert.equal(fallback.image,undefined);
  }
 });
 test('period closing worker sends caption in the same image at 23:59 Chile, never a second message',async()=>{

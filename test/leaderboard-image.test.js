@@ -17,13 +17,32 @@ function nodes(root){
 }
 test('closing image adds rank movement, manual report has no movement, includes ties and empty games',()=>{
  const closing=nodes(leaderboardImageElement(date,'daily',tables).element);
- for(const v of ['Pos. mes · cambio','#1','#2','Sin resultados','D'])assert.ok(closing.some(n=>n.props.children===v),v);
+ for(const v of ['Pos. mes','Cambio','#1','#2','Sin resultados','D'])assert.ok(closing.some(n=>n.props.children===v),v);
+ const header=closing.find(n=>n.props.children==='Pos. mes');
+ const rank=closing.find(n=>n.props.children==='#1');
+ assert.equal(header.props.style.left,rank.props.style.left);
+ assert.equal(header.props.style.width,rank.props.style.width);
+ assert.equal(rank.props.style.justifyContent,'center');
+ const change=closing.find(n=>n.props.children==='Cambio');
+ assert.equal(change.props.style.left,header.props.style.left+header.props.style.width);
  assert.ok(!closing.some(n=>n.props.children==='E'));
  assert.ok(closing.some(n=>n.props.stroke==='#70d68e'));
  assert.ok(closing.some(n=>n.props.stroke==='#ff747c'));
  const manual=nodes(leaderboardImageElement(date,'daily',{...tables,overall:board}).element);
- assert.ok(!manual.some(n=>n.props.children==='Pos. mes · cambio'));
+ assert.ok(!manual.some(n=>n.props.children==='Pos. mes'));
  for(const p of ['monthly','yearly'])assert.ok(nodes(leaderboardImageElement(date,p,{...tables,overall:board}).element).some(n=>n.props.children==='E'));
+});
+test('season congratulations are included in the image header only on closing reports',()=>{
+ for(const p of ['monthly','yearly']){
+  const message='🏆 ¡A y B ganaron '+(p==='yearly'?'el año 2026!':'la liga de diciembre de 2026!')+' 🎉';
+  const manual=leaderboardImageElement(date,p,tables);
+  const closing=leaderboardImageElement(date,p,tables,{celebration:message});
+  const lines=nodes(closing.element).filter(n=>typeof n.props.children==='string'&&n.props.style?.fontWeight===800&&n.props.style?.color==='#edbf66');
+  assert.equal(lines.map(n=>n.props.children).join(' '),message.replace(/^🏆\s*/u,'').replace(/\s*🎉$/u,''));
+  assert.ok(lines.every(n=>n.props.style.justifyContent==='center'));
+  assert.ok(closing.height>manual.height);
+  assert.ok(!nodes(manual.element).some(n=>n.props.style?.fontWeight===800&&n.props.style?.color==='#edbf66'));
+ }
 });
 test('rank movement uses stable IDs, competition ties, no carryover from earlier month',async()=>{
  const old=[{player_id:'b',name:'B',total:100},{player_id:'a',name:'Old name',total:90},{player_id:'c',name:'C',total:60}];
@@ -41,7 +60,7 @@ test('real report images for all periods, closing and full 20-player roster are 
  const roster=Array.from({length:20},(_,i)=>({name:'Player '+i,id:String(i),rank:i+1,total:1000-i*10,victories:i,podiums:i+1}));
  const full=Object.fromEntries(['overall','krillion','magnitudle','maptap','orbs'].map(g=>[g,roster]));
  for(const [p,t] of [['daily',tables],['daily',{...tables,overall:board}],['monthly',full],['yearly',full]]){
-  const bytes=await renderLeaderboardImage(date,p,t);
+  const bytes=await renderLeaderboardImage(date,p,t,{celebration:p==='daily'?'':'🏆 ¡Player 0 ganó la liga de diciembre de 2026! 🎉'});
   assert.ok(bytes.subarray(0,8).equals(png.subarray(0,8)));
   assert.equal(bytes.readUInt32BE(16),1080);assert.ok(bytes.length<2*1024*1024);
   assert.ok(bytes.readUInt32BE(20)<=4096);
