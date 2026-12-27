@@ -56,7 +56,8 @@ async function drain(){
       if(!destination)continue;
       const dryRun=destination===testGroupId?testRun:null;
       try{
-        const result=await processMessage({msg,groupId:destination,baseUrl,token,readImage:imageText,anchors,dryRun},
+        const replyImage=async(key,image,caption)=>{if(!connected||key.remoteJid!==destination)throw Error('Disconnected');await active.sendMessage(destination,{image,mimetype:'image/png',...(caption?{caption}:{})},{quoted:msg});console.log('Stats image: sent');};
+        const result=await processMessage({msg,groupId:destination,baseUrl,token,readImage:imageText,anchors,dryRun,replyImage},
           async(key,emoji)=>{if(!connected||key.remoteJid!==destination)throw Error('Disconnected');await active.sendMessage(destination,{react:{text:emoji,key}});},
           async(key,text)=>{if(!connected||key.remoteJid!==destination)throw Error('Disconnected');await active.sendMessage(destination,{text},{quoted:msg});});
         if(dryRun&&result!=='ignored')console.log('Test group (no database writes):',result);

@@ -6,6 +6,8 @@ import {db,gatewayAuthorized,today,fail,anchors,body,storeScore,HttpError} from 
 import {validateSubmission} from '../../../lib/submission.js';
 import {publicAlias,whatsappSender} from '../../../lib/identity.js';
 import {commands,commandReply} from '../../../lib/commands.js';
+import {statsCommands} from '../../../lib/stats-command.js';
+import {statsReply} from '../../../lib/stats-reply.js';
 export async function POST(request){
   try{
     if(!gatewayAuthorized(request))throw new HttpError(401,'No autorizado.');
@@ -20,7 +22,9 @@ export async function POST(request){
     if(input.action==='command'){
       if(!commands.includes(input.command))throw new HttpError(400,'Comando no válido.');
       const client=['help','web'].includes(input.command)?null:db();
-      const text=await commandReply({command:input.command,client,date:today(),senderId:input.senderId,alternateSenderId:input.alternateSenderId});
+      const opts={command:input.command,client,date:today(),senderId:input.senderId,alternateSenderId:input.alternateSenderId};
+      if(statsCommands.includes(input.command))return Response.json(await statsReply(opts),{headers:{'Cache-Control':'no-store'}});
+      const text=await commandReply(opts);
       return Response.json({status:'reply',text});
     }
     if(input.action!=null&&!['register','score'].includes(input.action))throw new HttpError(400,'Acción no válida.');

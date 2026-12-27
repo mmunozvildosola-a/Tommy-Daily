@@ -43,3 +43,7 @@ The repository has a gateway-only Dockerfile at `gateway/Dockerfile` with the re
 ### Grupo de pruebas opcional
 
 Configura `WHATSAPP_TEST_GROUP_ID` en el gateway y en el backend (distinto de `WHATSAPP_GROUP_ID`). Los resultados y registros del grupo de pruebas se simulan exclusivamente en memoria; no se escriben en Supabase. Los duplicados y conflictos se detectan durante la sesión actual. Los comandos consultan datos oficiales en modo solo lectura y los reportes automáticos se envían únicamente al grupo de producción. Al reiniciar, se descartan los resultados simulados.
+
+### Estadísticas en imagen
+
+`!stats` (o `!stats games`) muestra los cuatro juegos, Games / Avg / PB del mes y año, y los puntajes de los últimos 30 días. `!stats krillion`, `!stats size it up` (o `!stats magnitudle`), `!stats maptap` y `!stats orbs` muestran el gráfico anual y estadísticas específicas de cada juego. El backend genera PNG con Next.js; si falla la generación o el envío de imagen se devuelve texto. En el grupo de prueba se consultan los datos oficiales sin escribir en la base de datos.

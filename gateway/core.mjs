@@ -1,6 +1,7 @@
 import {validateSubmission} from '../lib/submission.js';
 import {dayAt,defaults} from '../lib/games.js';
 import {registrationCommand,publicAlias} from '../lib/identity.js';
+import {parseStatsCommand} from '../lib/stats-command.js';
 export const MAX_IMAGE=8*1024*1024;
 export function groupJid(s){return typeof s==='string'&&/^\d+(?:-\d+)?@g\.us$/.test(s)}
 export function senderJid(s){
@@ -92,7 +93,8 @@ export async function ingest({msg,groupId,baseUrl,token,readImage,fetcher=fetch,
 }
 // A failed reaction must never rerun or undo a saved score.
 export function queryCommand(value){
-  const match=typeof value==='string'&&value.trim().match(/^!(help|daily|monthly|yearly|stats|records|web)$/i);
+  const stats=parseStatsCommand(value);if(stats)return stats;
+  const match=typeof value==='string'&&value.trim().match(/^!(help|daily|monthly|yearly|records|web)$/i);
   return match?match[1].toLowerCase():null;
 }
 export async function processMessage(options,react,reply){
@@ -105,7 +107,18 @@ export async function processMessage(options,react,reply){
       if(response.ok){
         const data=await response.json();
         if(data.status!=='reply'||typeof data.text!=='string'||!data.text.trim()||data.text.length>25000)result='failed';
-        else{await reply(options.msg.key,options.dryRun?'🧪 *Modo prueba — datos oficiales (solo lectura).*\n\n'+data.text:data.text);result='replied';}
+        else{
+          const label=options.dryRun?'🧪 *Modo prueba — datos oficiales (solo lectura).*':'';
+          let image=null;
+          if(query.startsWith('stats')&&data.image?.mimeType==='image/png'&&typeof data.image.base64==='string'&&data.image.base64.length<=2800000&&/^[A-Za-z0-9+/]+={0,2}$/.test(data.image.base64)){
+            const bytes=Buffer.from(data.image.base64,'base64');
+            if(bytes.length<=2*1024*1024&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))image=bytes;
+          }
+          if(image&&options.replyImage){
+            try{await options.replyImage(options.msg.key,image,label);result='replied';}
+            catch{await reply(options.msg.key,(label?label+'\n\n':'')+data.text);result='replied';}
+          }else{await reply(options.msg.key,(label?label+'\n\n':'')+data.text);result='replied';}
+        }
       }else result=await apiResult(response);
     }catch{result='failed'}
   }else result=await ingest(options);
