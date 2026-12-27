@@ -39,7 +39,12 @@ test('season congratulations are included in the image header only on closing re
   const closing=leaderboardImageElement(date,p,tables,{celebration:message});
   const lines=nodes(closing.element).filter(n=>typeof n.props.children==='string'&&n.props.style?.fontWeight===800&&n.props.style?.color==='#edbf66');
   assert.equal(lines.map(n=>n.props.children).join(' '),message.replace(/^🏆\s*/u,'').replace(/\s*🎉$/u,''));
-  assert.ok(lines.every(n=>n.props.style.justifyContent==='center'));
+  assert.ok(lines.every(n=>n.props.style.justifyContent==='center'&&n.props.style.fontSize>38&&n.props.style.fontFamily==='Champion Bold'));
+  const banner=nodes(closing.element).find(n=>n.props.style?.backgroundColor==='#353129'&&n.props.style?.width===1024);
+  assert.equal(banner.props.style.height,Math.max(162,lines.length*72+18));
+  const label=p==='yearly'?'2026':'Diciembre de 2026';
+  assert.ok(nodes(closing.element).some(n=>n.props.children===label));
+  assert.ok(!nodes(closing.element).some(n=>typeof n.props.children==='string'&&n.props.children.includes(' · al ')));
   assert.ok(closing.height>manual.height);
   assert.ok(!nodes(manual.element).some(n=>n.props.style?.fontWeight===800&&n.props.style?.color==='#edbf66'));
  }
