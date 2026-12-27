@@ -1,4 +1,4 @@
-import {db,today,fail,HttpError} from '../../../../lib/server.js';
+import {db,today,fail,HttpError,playerOverall} from '../../../../lib/server.js';
 import {profileStats} from '../../../../lib/profile.js';
 export const dynamic='force-dynamic';
 export async function GET(request,{params}){
@@ -16,6 +16,6 @@ export async function GET(request,{params}){
       results.push(...data);
       if(data.length<500)break;
     }
-    return Response.json(profileStats(player,results,date),{headers:{'Cache-Control':'no-store'}});
+    return Response.json({...profileStats(player,results,date),overall:await playerOverall(client,id,date)},{headers:{'Cache-Control':'no-store'}});
   }catch(e){return fail(e)}
 }

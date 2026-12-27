@@ -1,7 +1,7 @@
 'use client';
 import {useState,useEffect,useMemo} from 'react';
 import {dayAt,games,validDate} from '../lib/games.js';
-import {periods,summarize,groupRecords,isLeaguePeriod} from '../lib/rank.js';
+import {periods,summarize,summarizeOverall,groupRecords,isLeaguePeriod} from '../lib/rank.js';
 import {demoResults} from '../lib/demo.js';
 const demo=!process.env.NEXT_PUBLIC_SUPABASE_URL&&!process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 import {BrandMark,GameIcon} from './game-icons.js';
@@ -33,6 +33,8 @@ export default function Dashboard(){
   const [revision,setRevision]=useState(0);
   const [sort,setSort]=useState(defaultSort);
   const onSort=column=>setSort(current=>toggleSort(current,column));
+  const [overallSort,setOverallSort]=useState(defaultSort);
+  const onOverallSort=column=>setOverallSort(current=>toggleSort(current,column));
   useEffect(()=>{if(demo)setToday(dayAt());},[]);
   useEffect(()=>{
     if(demo)return;
@@ -49,12 +51,13 @@ export default function Dashboard(){
   const demoData=useMemo(()=>{
     if(!validDate(date)||!validDate(today))return null;
     const rows=demoResults(today);
-    return {availableDates:[...new Set(rows.map(r=>r.date))].sort(),tables:summarize(rows,period,date),records:Object.fromEntries(['monthly','yearly','alltime'].map(p=>[p,groupRecords(summarize(rows,p,date))]))};
+    return {availableDates:[...new Set(rows.map(r=>r.date))].sort(),tables:summarize(rows,period,date),overall:summarizeOverall(rows,period,date),records:Object.fromEntries(['monthly','yearly','alltime'].map(p=>[p,groupRecords(summarize(rows,p,date))]))};
   },[period,date,today]);
   const data=demo?demoData:remote?.period===period&&(!selectedDate||period!=='daily'||remote.date===selectedDate)?remote:null;
   const board=data?.tables?.[game]||[];
   const sortedBoard=sortLeaderboard(board,sort);
   const records=data?.records||{};
+  const overall=sortLeaderboard(data?.overall||[],overallSort);
   const best=records.monthly?.[game]?.best;
   const league=isLeaguePeriod(period);
   const historical=period==='alltime';
@@ -100,6 +103,14 @@ export default function Dashboard(){
       <div className="recordhead"><h3>Récords</h3></div>
       <div className="records">{['monthly','yearly','alltime'].map(p=>{const r=records[p]?.[game];return <div key={p} className="record"><small>{p==='monthly'?(pastDay?'Mes de la fecha':'Este mes'):p==='yearly'?(pastDay?'Año de la fecha':'Este año'):'Histórico'}</small><strong>{r?.best==null?'—':displayScore(game,r.best)}</strong><span>{r?.players?.join(', ')||'Sin resultados'}</span></div>})}</div>
     </section>
+    {!historical&&<section className="panel overall-standings">
+      <h2>🏆 Clasificación general</h2>
+      <div className="tablewrap"><table><thead><tr>
+        {([['rank','Pos.','posición'],['name','Jugador','jugador'],['total','Pts liga','puntos de liga'],...(period==='daily'?[]:[['victories','🥇','primeros lugares generales'],['podiums','🏅','podios generales']])]).map(([column,label,description])=><SortHeader key={column} column={column} label={label} description={description} sort={overallSort} onSort={onOverallSort}/>)}
+      </tr></thead><tbody>{overall.map(r=><tr key={r.id}><td><span className={'rank rank'+r.rank}>{['','🥇','🥈','🥉'][r.rank]||r.rank}</span></td><td><div className="player"><span className="avatar" aria-hidden="true">{[...r.name][0].toUpperCase()}</span>{demo?r.name:<a className="playerlink" href={'/player/'+encodeURIComponent(r.id)+'?game='+game}>{r.name}</a>}</div></td><td className="score"><strong>{format(r.total)}</strong></td>{period!=='daily'&&<><td>{format(r.victories)}</td><td>{format(r.podiums)}</td></>}</tr>)}</tbody></table>
+      {!overall.length&&<div className="empty">{!data&&!listError?'Cargando clasificación…':'Sin resultados.'}</div>}</div>
+      <p className="footnote">10 pts por partida + 10 pts por cada rival superado, sumados entre los cuatro juegos. {period!=='daily'?'🥇 Primeros lugares · 🏅 Podios diarios generales (con al menos un rival). ':''}Empates comparten posición.</p>
+    </section>}
     <footer className="dashboard-footer"><div>Daily Bois <span>·</span> Hora de Chile</div><a className="score-boost" href="/get-good" lang="en">Increase your scores for only $0.99!</a></footer>
   </main>
 }

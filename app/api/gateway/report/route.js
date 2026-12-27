@@ -1,7 +1,7 @@
 import {after} from 'next/server.js';
 import {shift} from '../../../../lib/games.js';
 import {syncMaptapDay} from '../../../../lib/maptap-sync.js';
-import {db,gatewayAuthorized,fail,body,tableFor,HttpError,today} from '../../../../lib/server.js';
+import {db,gatewayAuthorized,fail,body,reportTables,HttpError,today} from '../../../../lib/server.js';
 import {formatReport} from '../../../../lib/report.js';
 export const dynamic='force-dynamic';
 export async function POST(request){
@@ -23,7 +23,7 @@ export async function POST(request){
     if(error)throw error;
     const claim=data?.[0];
     if(!claim)return Response.json({status:'pending'});
-    const tables=await tableFor(client,'daily',claim.report_date);
+    const tables=await reportTables(client,'daily',claim.report_date);
     return Response.json({claimId:claim.claim_id,date:claim.report_date,text:formatReport(claim.report_date,tables)});
   }catch(e){return fail(e)}
 }

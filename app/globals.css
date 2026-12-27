@@ -93,3 +93,5 @@ button:disabled{opacity:.5;cursor:wait}button:focus-visible{outline:2px solid va
 @media(max-width:550px){.gameicon>svg{width:22px;height:22px}}
 
 .orb-color-stat{text-align:center}.orb-color-label{justify-content:center}.orb-color-label i{height:24px;width:24px}
+
+.overall-profile{margin:20px 0}.overall-profile h3,.overall-standings h2{margin:0 0 12px;font-size:19px}.overall-profile td:nth-child(2),.overall-profile th:nth-child(2){text-align:right}.overall-standings{margin-top:20px}
