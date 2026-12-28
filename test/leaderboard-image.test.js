@@ -33,6 +33,16 @@ test('closing image adds rank movement, manual report has no movement, includes 
  assert.ok(!manual.some(n=>n.props.children==='Pos. mes'));
  for(const p of ['monthly','yearly'])assert.ok(nodes(leaderboardImageElement(date,p,{...tables,overall:board}).element).some(n=>n.props.children==='E'));
 });
+test('all report periods use podium medals, retain numeric lower ranks and share medals on ties',()=>{
+ for(const period of ['daily','monthly','yearly']){
+  const output=nodes(leaderboardImageElement(date,period,tables).element);
+  const medals=output.filter(n=>n.type==='img'&&['🥇','🥈','🥉'].includes(n.props.alt));
+  assert.deepEqual(medals.map(n=>n.props.alt),['🥇','🥈','🥉','🥉','🥇','🥈','🥉','🥉']);
+  assert.ok(medals.every(n=>n.props.src.startsWith('data:image/png;base64,')&&n.props.width===38));
+  assert.ok(!output.some(n=>['01','02','03'].includes(n.props.children)));
+  assert.equal(output.filter(n=>n.props.children==='05').length,period==='daily'?0:2);
+ }
+});
 test('season congratulations are included in the image header only on closing reports',()=>{
  for(const p of ['monthly','yearly']){
   const message='🏆 ¡A y B ganaron '+(p==='yearly'?'el año 2026!':'la liga de Diciembre de 2026!')+' 🎉';
