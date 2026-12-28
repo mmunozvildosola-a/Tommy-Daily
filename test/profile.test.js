@@ -36,14 +36,27 @@ test('Orbs color detail accepts matching emoji shares and trusted OCR counts onl
  assert.equal(parseRounds(ocr,screenshot),null);
  assert.equal(parseRounds(ocr.replace('2,2,3,0','2,2,2,0'),screenshot,{ocr:true}),null);
 });
-test('Orbs averages exclude missing historical breakdowns but count verified zero colors',()=>{
+test('Orbs averages infer perfect and zero days, exclude ambiguous missing breakdowns, count verified zeros',()=>{
  const r=profileStats({name:'A',public_id:'a'},[
  {game:'orbs',played_on:'2026-12-24',score:9,round_scores:[2,3,2,2]},
  {game:'orbs',played_on:'2026-12-25',score:7,round_scores:[2,2,3,0]},
  {game:'orbs',played_on:'2026-12-26',score:12,round_scores:null}
  ],'2026-12-26').periods.monthly.games.orbs;
  assert.equal(r.played,3);assert.equal(r.extra.perfect,1);
- assert.deepEqual(r.extra.colorAverages,[2,2.5,2.5,1]);assert.equal(r.extra.details,2);
+ assert.deepEqual(r.extra.colorAverages,[7/3,8/3,8/3,5/3]);assert.equal(r.extra.details,3);
+ assert.equal(r.extra.accuracy,undefined);
+ const actual=profileStats({name:'A',public_id:'a'},[
+ {game:'orbs',played_on:'2026-12-26',score:9,round_scores:null},
+ {game:'orbs',played_on:'2026-12-27',score:6,round_scores:[2,2,0,2]},
+ {game:'orbs',played_on:'2026-12-28',score:12,round_scores:null}
+ ],'2026-12-28');
+ for(const period of ['monthly','yearly','alltime']){
+   const e=actual.periods[period].games.orbs.extra;
+   assert.deepEqual(e.colorAverages,[2.5,2.5,1.5,2.5]);assert.equal(e.details,2);
+ }
+ assert.deepEqual(parseRounds('Daily Orbs December 28 2026\n12 orbs earned',{game:'orbs',date:'2026-12-28',score:12},{ocr:true}),[3,3,3,3]);
+ assert.deepEqual(parseRounds('Daily Orbs December 28 2026\n0 orbs earned',{game:'orbs',date:'2026-12-28',score:0}),[0,0,0,0]);
+ assert.equal(parseRounds('Daily Orbs December 28 2026\n6 orbs earned',{game:'orbs',date:'2026-12-28',score:6},{ocr:true}),null);
  const empty=profileStats({name:'A',public_id:'a'},[],'2026-12-26').periods.monthly.games.orbs.extra;
  assert.deepEqual(empty.colorAverages,[null,null,null,null]);
 });
