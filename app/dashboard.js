@@ -70,12 +70,12 @@ export default function Dashboard(){
         {period!=='daily'&&<span className="date">{date?new Date(date+'T12:00:00Z').toLocaleDateString('es-CL',{weekday:'long',month:'long',day:'numeric',year:'numeric',timeZone:'UTC'}):'Cargando…'}</span>}
       </div>
     </header>
-    {period==='daily'&&<DateCalendar date={date} today={today} dates={demo?demoData?.availableDates||[]:availableDates} loading={!demo&&!data&&!listError} onChange={value=>{setRemote(null);setSelectedDate(value===today?'':value);setSort(defaultSort);setRevision(n=>n+1);}}/>}
     <nav className="games" aria-label="Juegos">
       {Object.keys(games).map(g=><button key={g} className={'game '+g+(g===game?' active':'')} aria-pressed={g===game} onClick={()=>{setGame(g);setSort(defaultSort);}}>
         <GameIcon game={g}/><span><b>{titles[g]}</b><small>{g==='orbs'?'orbs':g==='magnitudle'?'De 500':'Puntos'}</small></span><span className="indicator" aria-hidden="true"/>
       </button>)}
     </nav>
+    {period==='daily'&&<DateCalendar date={date} today={today} dates={demo?demoData?.availableDates||[]:availableDates} loading={!demo&&!data&&!listError} onChange={value=>{setRemote(null);setSelectedDate(value===today?'':value);setSort(defaultSort);setRevision(n=>n+1);}}/>}
     {listError&&<div className="error" role="alert">{listError}</div>}
     <section className="panel standings">
       <div className="sectionhead">
