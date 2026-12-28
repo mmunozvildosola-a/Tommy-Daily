@@ -60,3 +60,18 @@ test('Orbs averages infer perfect and zero days, exclude ambiguous missing break
  const empty=profileStats({name:'A',public_id:'a'},[],'2026-12-26').periods.monthly.games.orbs.extra;
  assert.deepEqual(empty.colorAverages,[null,null,null,null]);
 });
+
+test('personal Orbs history counts in trends but not LP efficiency, opponents, victories or podiums',()=>{
+ const profile=profileStats({name:'A',public_id:'a'},[
+   {game:'orbs',played_on:'2026-10-17',score:12,round_scores:[3,3,3,3],stats_only:true,opponents:[{id:'b',name:'B',score:8}]},
+   {game:'orbs',played_on:'2026-10-18',score:8,round_scores:[2,2,2,2],stats_only:true},
+   {game:'orbs',played_on:'2026-12-24',score:10,round_scores:[2,3,3,2],stats_only:false,opponents:[{id:'b',name:'B',score:9}]}
+ ],'2026-12-28');
+ const s=profile.periods.alltime.games.orbs;
+ assert.equal(s.played,3);assert.equal(s.statsOnly,2);assert.equal(s.average,10);assert.equal(s.best,12);
+ assert.equal(s.leagueEfficiency,20);assert.equal(s.victories,1);assert.equal(s.podiums,1);assert.equal(s.competitive,1);
+ assert.deepEqual(s.headToHead,[{id:'b',name:'B',won:1,lost:0,tied:0}]);
+ assert.deepEqual(s.history.map(x=>x.statsOnly===true),[true,true,false]);assert.deepEqual(s.extra.colorAverages,[7/3,8/3,8/3,7/3]);
+ const solo=profileStats({name:'A',public_id:'a'},[{game:'orbs',played_on:'2026-10-17',score:8,stats_only:true}], '2026-12-28').periods.alltime.games.orbs;
+ assert.equal(solo.leagueEfficiency,null);assert.equal(solo.victories,0);assert.equal(solo.podiums,0);
+});
