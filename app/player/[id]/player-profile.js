@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useState} from 'react';
 import {games,shift} from '../../../lib/games.js';
+import {selectRival} from '../../../lib/rivals.js';
 const titles={krillion:'Krillion',magnitudle:'Size It Up',maptap:'MapTap',orbs:'Daily Orbs'};
 import {BrandMark,GameIcon} from '../../game-icons.js';
 const continentNames={Africa:'África',Asia:'Asia',Europe:'Europa','North America':'Norteamérica','South America':'Sudamérica',Oceania:'Oceanía',Antarctica:'Antártida'};
@@ -34,7 +35,7 @@ function Extra({game,extra:e}){
 export default function PlayerProfile({id,initialGame}){
  const [data,setData]=useState(null),[error,setError]=useState(''),[period,setPeriod]=useState('monthly'),[game,setGame]=useState(Object.hasOwn(games,initialGame)?initialGame:'krillion'),[opponent,setOpponent]=useState('');
  useEffect(()=>{let live=true;fetch('/api/player/'+encodeURIComponent(id),{cache:'no-store'}).then(async r=>{const x=await r.json();if(!r.ok)throw Error(x.error);if(live)setData(x)}).catch(e=>{if(live)setError(e.message)});return()=>{live=false}},[id]);
- const overview=data?.periods?.alltime?.summary,s=data?.periods?.[period]?.games?.[game],comparison=s?.headToHead.find(p=>p.id===opponent)||s?.headToHead[0];
+ const overview=data?.periods?.alltime?.summary,s=data?.periods?.[period]?.games?.[game],comparison=selectRival(s?.headToHead,opponent);
  return <main className={'theme-'+game}>
   <header className="top"><a className="brand brandlink" href="/"><BrandMark/><h1>Daily Bois</h1></a><a className="backlink" href="/">← Clasificación</a></header>
   {error?<div className="error" role="alert">{error}</div>:!data?<p className="empty">Cargando estadísticas…</p>:<>
