@@ -11,7 +11,7 @@ export async function GET(request,{params}){
     if(!player)throw new HttpError(404,'Jugador no encontrado.');
     const results=[];
     for(let start=0;;start+=500){
-      const {data,error}=await client.rpc('player_profile_rows',{p_public_id:id,p_end:date}).order('played_on').order('game').range(start,start+499);
+      const {data,error}=await client.rpc('player_profile_with_history',{p_public_id:id,p_end:date}).order('played_on').order('game').range(start,start+499);
       if(error)throw error;
       results.push(...data);
       if(data.length<500)break;
