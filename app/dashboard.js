@@ -7,6 +7,7 @@ const demo=!process.env.NEXT_PUBLIC_SUPABASE_URL&&!process.env.NEXT_PUBLIC_SUPAB
 import {BrandMark,GameIcon} from './game-icons.js';
 import {defaultSort,toggleSort,sortLeaderboard} from '../lib/table-sort.js';
 import DateCalendar from './date-calendar.js';
+import ThemeToggle from './theme-toggle.js';
 const titles={orbs:'Daily Orbs',krillion:'Krillion',maptap:'MapTap',magnitudle:'Size It Up'};
 const format=n=>Number(n).toLocaleString('es-CL',{maximumFractionDigits:1});
 const periodLabel={daily:'Diario',monthly:'Mes',yearly:'Año',alltime:'Histórico'};
@@ -65,10 +66,10 @@ export default function Dashboard(){
   return <main className={'theme-'+game}>
     <header className="top">
       <div className="brand"><BrandMark/><h1>Daily Bois</h1></div>
-      <div className="header-right">
+      <div className="header-actions"><div className="header-right">
         {demo&&<span className="pill">Demo · datos ficticios</span>}
         {period!=='daily'&&<span className="date">{date?new Date(date+'T12:00:00Z').toLocaleDateString('es-CL',{weekday:'long',month:'long',day:'numeric',year:'numeric',timeZone:'UTC'}):'Cargando…'}</span>}
-      </div>
+      </div><ThemeToggle/></div>
     </header>
     <nav className="games" aria-label="Juegos">
       {Object.keys(games).map(g=><button key={g} className={'game '+g+(g===game?' active':'')} aria-pressed={g===game} onClick={()=>{setGame(g);setSort(defaultSort);}}>
