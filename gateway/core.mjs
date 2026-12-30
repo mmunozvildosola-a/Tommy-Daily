@@ -2,6 +2,7 @@ import {validateSubmission} from '../lib/submission.js';
 import {parseRounds} from '../lib/rounds.js';
 import {dayAt,defaults} from '../lib/games.js';
 import {registrationCommand,publicAlias} from '../lib/identity.js';
+import {parseH2HCommand,isH2HCommand} from '../lib/h2h-command.js';
 import {parseStatsCommand} from '../lib/stats-command.js';
 import {copeForGroup} from '../lib/cope.js';
 import {decodeReportImage} from '../lib/report.js';
@@ -108,6 +109,7 @@ export async function ingest({msg,groupId,baseUrl,token,readImage,fetcher=fetch,
 }
 // A failed reaction must never rerun or undo a saved score.
 export function queryCommand(value){
+  const duel=parseH2HCommand(value);if(duel)return duel;
   const stats=parseStatsCommand(value);if(stats)return stats;
   const match=typeof value==='string'&&value.trim().match(/^!(help|daily|monthly|yearly|records|web|cope)$/i);
   return match?match[1].toLowerCase():null;
@@ -126,7 +128,7 @@ export async function processMessage(options,react,reply){
         if(data.status!=='reply'||typeof data.text!=='string'||!data.text.trim()||data.text.length>25000)result='failed';
         else{
           const label=options.dryRun?'🧪 *Modo prueba — datos oficiales (solo lectura).*':'';
-          const image=(query.startsWith('stats')||['daily','monthly','yearly'].includes(query))?decodeReportImage(data.image):null;
+          const image=(isH2HCommand(query)||query.startsWith('stats')||['daily','monthly','yearly'].includes(query))?decodeReportImage(data.image):null;
           if(image&&options.replyImage){
             try{await options.replyImage(options.msg.key,image,label);result='replied';}
             catch{await reply(options.msg.key,(label?label+'\n\n':'')+data.text);result='replied';}

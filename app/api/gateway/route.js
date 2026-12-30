@@ -7,6 +7,8 @@ import {validateSubmission} from '../../../lib/submission.js';
 import {publicAlias,whatsappSender} from '../../../lib/identity.js';
 import {commands,commandReply} from '../../../lib/commands.js';
 import {acceptedStatsCommands} from '../../../lib/stats-command.js';
+import {isH2HCommand} from '../../../lib/h2h-command.js';
+import {h2hReply} from '../../../lib/h2h-reply.js';
 import {statsReply} from '../../../lib/stats-reply.js';
 import {leaderboardReply} from '../../../lib/leaderboard-reply.js';
 export async function POST(request){
@@ -21,9 +23,10 @@ export async function POST(request){
     if(!isProduction&&!(isTest&&input?.action==='command'))throw new HttpError(403,'Grupo no autorizado.');
     if(!whatsappSender(input.senderId)||(input.alternateSenderId!=null&&!whatsappSender(input.alternateSenderId)))throw new HttpError(400,'Remitente no válido.');
     if(input.action==='command'){
-      if(!commands.includes(input.command)&&!acceptedStatsCommands.includes(input.command))throw new HttpError(400,'Comando no válido.');
+      if(!commands.includes(input.command)&&!acceptedStatsCommands.includes(input.command)&&!isH2HCommand(input.command))throw new HttpError(400,'Comando no válido.');
       const client=['help','web','cope'].includes(input.command)?null:db();
       const opts={command:input.command,client,date:today(),senderId:input.senderId,alternateSenderId:input.alternateSenderId,groupId:input.groupId};
+      if(isH2HCommand(input.command))return Response.json(await h2hReply(opts),{headers:{'Cache-Control':'no-store'}});
       if(acceptedStatsCommands.includes(input.command))return Response.json(await statsReply(opts),{headers:{'Cache-Control':'no-store'}});
       if(['daily','monthly','yearly'].includes(input.command))return Response.json(await leaderboardReply(opts),{headers:{'Cache-Control':'no-store'}});
       const text=await commandReply(opts);
