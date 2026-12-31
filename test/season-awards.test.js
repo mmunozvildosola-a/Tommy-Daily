@@ -24,3 +24,9 @@ test('awards use competition ranking: ties share medals, fourth place gets none'
  assert.equal(seen.length,6);
  assert.deepEqual(await seasonAwards([row('2026-12-05',true)],'a','2027-01-01',()=>{throw Error('No query expected')}),[]);
 });
+test('November 2026 award is hidden, but participation still qualifies for 2026 annual title and future Novembers',()=>{
+ const rows=[row('2026-11-27'),row('2027-11-30')];
+ assert.deepEqual(completedSeasons(rows,'2026-12-31'),[]);
+ assert.deepEqual(completedSeasons(rows,'2027-01-01'),[{period:'yearly',key:'2026',end:'2026-12-31'}]);
+ assert.deepEqual(completedSeasons(rows,'2027-12-01').map(s=>s.key),['2026','2027-11']);
+});
