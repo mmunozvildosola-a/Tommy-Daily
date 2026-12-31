@@ -33,6 +33,19 @@ function Extra({game,extra:e}){
  if(game==='maptap')return <><h3>Precisión por continente</h3>{e.continents.length>1&&<div className="continent-extremes">{[['Más fuerte',e.continents[0].accuracy],['Más débil',e.continents.at(-1).accuracy]].map(([label,v])=><div key={label}><small>{label}</small><b>{e.continents.filter(c=>c.accuracy===v).map(c=>continentNames[c.name]).join(', ')}</b><span>{pct(v)}</span></div>)}</div>}{e.continents.length?e.continents.map(c=><Bar key={c.name} label={continentNames[c.name]} value={c.accuracy} detail={c.rounds+' rondas'}/>):<div className="empty">Aún no hay rondas con continente verificado.</div>}<div className="metrics"><Stat label="Casi perfectas (≥95)" value={pct(e.nearPerfect)}/><Stat label="Rondas clasificadas" value={fmt(e.classified)}/><Stat label="Rondas con datos" value={fmt(e.rounds)}/></div><p className="footnote">Promedio sin ponderación de las rondas de días anteriores. Se excluyen ubicaciones sin verificar.</p></>;
  return <><h3>Orbs</h3><div className="metrics"><Stat label="Partidas perfectas (12/12)" value={fmt(e.perfect)}/></div><h3>Promedio por color</h3><div className="orb-color-stats">{['Naranja','Verde','Azul','Morado'].map((name,i)=><div className="orb-color-stat" key={name} style={{'--orb-color':['var(--orange)','var(--green)','var(--blue)','var(--purple)'][i]}}><span className="orb-color-label" aria-label={name} title={name}><i aria-hidden="true"/></span><strong>{fmt(e.colorAverages?.[i])}<small> / 3</small></strong><div className="track"><i style={{width:((e.colorAverages?.[i]??0)/3*100)+'%'}}/></div></div>)}</div><p className="footnote">{e.details?e.details+' partidas con colores verificados; se excluyen las partidas sin desglose.':'Aún no hay partidas con colores verificados.'}</p></>;
 }
+const seasonMonths=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const awardNames={1:'Campeón',2:'2.º lugar',3:'3.er lugar'};
+const awardMedals={1:'🥇',2:'🥈',3:'🥉'};
+function SeasonBanners({awards}){
+ if(!awards?.length)return null;
+ return <section className="season-awards" aria-label="Podios de temporada">{awards.map(a=>{
+   const label=a.period==='yearly'?a.key:seasonMonths[Number(a.key.slice(5,7))-1]+' '+a.key.slice(0,4);
+   return <div key={a.period+':'+a.key} className={'season-banner season-rank-'+a.rank+(a.period==='yearly'?' season-annual':'')}>
+     <span className="season-medal" aria-hidden="true">{awardMedals[a.rank]}</span>
+     <div className="season-label"><small>{label}</small><strong>{awardNames[a.rank]}</strong></div>
+   </div>;
+ })}</section>;
+}
 export default function PlayerProfile({id,initialGame}){
  const [data,setData]=useState(null),[error,setError]=useState(''),[period,setPeriod]=useState('monthly'),[game,setGame]=useState(Object.hasOwn(games,initialGame)?initialGame:'krillion'),[opponent,setOpponent]=useState('');
  useEffect(()=>{let live=true;fetch('/api/player/'+encodeURIComponent(id),{cache:'no-store'}).then(async r=>{const x=await r.json();if(!r.ok)throw Error(x.error);if(live)setData(x)}).catch(e=>{if(live)setError(e.message)});return()=>{live=false}},[id]);
@@ -41,6 +54,7 @@ export default function PlayerProfile({id,initialGame}){
   <header className="top"><a className="brand brandlink" href="/"><BrandMark/><h1>Daily Bois</h1></a><div className="header-actions"><a className="backlink" href="/">← Clasificación</a><ThemeToggle/></div></header>
   {error?<div className="error" role="alert">{error}</div>:!data?<p className="empty">Cargando estadísticas…</p>:<>
    <div className="profileheading"><div className="profileavatar">{[...data.player.name][0]?.toUpperCase()}</div><div><h2>{data.player.name}</h2><p>Resumen histórico</p></div></div>
+   <SeasonBanners awards={data.awards}/>
    <div className="metrics profilemetrics"><Stat label="Partidas" value={fmt(overview.played)}/><Stat label="Victorias por juego" value={fmt(overview.victories)}/><Stat label="Podios por juego" value={fmt(overview.podiums)}/><Stat label="Racha actual" value={fmt(overview.current)} unit="días"/><Stat label="Mayor racha" value={fmt(overview.longest)} unit="días"/><Stat label="Participación" value={pct(overview.participation)}/></div>
    <section className="panel overall-profile">
     <h3>🏆 Clasificación general</h3>

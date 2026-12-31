@@ -1,5 +1,6 @@
-import {db,today,fail,HttpError,playerOverall} from '../../../../lib/server.js';
+import {db,today,fail,HttpError,playerOverall,overallFor} from '../../../../lib/server.js';
 import {profileStats} from '../../../../lib/profile.js';
+import {seasonAwards} from '../../../../lib/season-awards.js';
 export const dynamic='force-dynamic';
 export async function GET(request,{params}){
   try{
@@ -16,6 +17,7 @@ export async function GET(request,{params}){
       results.push(...data);
       if(data.length<500)break;
     }
-    return Response.json({...profileStats(player,results,date),overall:await playerOverall(client,id,date)},{headers:{'Cache-Control':'no-store'}});
+    const [overall,awards]=await Promise.all([playerOverall(client,id,date),seasonAwards(results,id,date,(period,end)=>overallFor(client,period,end))]);
+    return Response.json({...profileStats(player,results,date),overall,awards},{headers:{'Cache-Control':'no-store'}});
   }catch(e){return fail(e)}
 }
