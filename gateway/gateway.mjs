@@ -8,7 +8,8 @@ import {mkdir,access,writeFile} from 'node:fs/promises';
 import {processMessage,groupJid,selectMessage,MAX_IMAGE,createDryRun,messageGroup} from './core.mjs';
 import {reportTick,sendClosingPreviews,validPreviewRequest} from '../lib/report.js';
 import {defaults,dayAt} from '../lib/games.js';
-import {enrichOrbsOCR} from './orbs-image.mjs';
+import {enrichOrbsOCR,recoverOrbsOCR} from './orbs-image.mjs';
+import {validateSubmission} from '../lib/submission.js';
 const discover=process.argv.includes('--discover'),identify=process.argv.includes('--identify');
 const groupId=process.env.WHATSAPP_GROUP_ID||'';
 const testGroupId=process.env.WHATSAPP_TEST_GROUP_ID||'';
@@ -65,9 +66,15 @@ async function imageText(msg){
     if(!Buffer.isBuffer(bytes)||bytes.length>MAX_IMAGE) return '';
     if(!worker)worker=await createWorker('eng',1,{langPath:fileURLToPath(new URL('./node_modules/@tesseract.js-data/eng/4.0.0_best_int',import.meta.url)),cacheMethod:'none',gzip:true});
     // Request text and the original color raster in the same OCR pass.
-    // A second recognition can change segmentation or fail independently.
+    // Only retry targeted header/footer regions when the first pass cannot validate.
     const {data}=await worker.recognize(bytes,{}, {text:true,imageColor:true});
-    return enrichOrbsOCR(data.text,data.imageColor);
+    const enriched=enrichOrbsOCR(data.text,data.imageColor);
+    if(!validateSubmission(enriched,dayAt(),{anchors,ocr:true}).error)return enriched;
+    const recovered=await recoverOrbsOCR(data.text,data.imageColor,async rectangle=>{
+      const {data:part}=await worker.recognize(bytes,{rectangle},{text:true});
+      return part.text;
+    });
+    return !validateSubmission(recovered,dayAt(),{anchors,ocr:true}).error?recovered:enriched;
   }finally{releaseIdleWorker();}
 }
 async function drain(){

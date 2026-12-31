@@ -16,24 +16,25 @@ export function decodeColorPNG(uri){
   return {w,h,channels,pixels};
  }catch{return null}
 }
-function color(r,g,b){
- const max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min;if(d<55||max<95||d/max<.36)return -1;
+function color(r,g,b,divider=false){
+ const max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min;if(d<(divider?35:55)||max<(divider?85:95)||d/max<(divider ? .20 : .36))return -1;
  let hue=max===r?60*((g-b)/d+6)%360:max===g?60*((b-r)/d+2):60*((r-g)/d+4);
  return hue>=19&&hue<=53?0:hue>=83&&hue<=166?1:hue>=183&&hue<=235?2:hue>=260&&hue<=325?3:-1;
 }
-export function countOrbs(image){
+function countOrbsWithCrop(image,depth){
  if(!image)return null;
  const {w,h,channels,pixels}=image;
  const rgb=(x,y)=>{const i=(y*w+x)*channels;return [pixels[i],pixels[i+1],pixels[i+2]]};
  const at=(x,y)=>color(...rgb(x,y));
+ const lineAt=(x,y)=>color(...rgb(x,y),true);
  // Colored divider lines establish exact alignment and game category order.
  const lines=[];let prev=null;
  for(let y=Math.floor(h*.1);y<h;y++){
   let best=null;
   for(let x=0;x<w;){
-   const c=at(x,y);if(c<0){x++;continue;}
+   const c=lineAt(x,y);if(c<0){x++;continue;}
    const l=x;let last=x,matched=0;const maxGap=Math.max(2,Math.round(w*.006));
-   while(x<w){if(at(x,y)===c){last=x;matched++;}else if(x-last>maxGap)break;x++;}
+   while(x<w){if(lineAt(x,y)===c){last=x;matched++;}else if(x-last>maxGap)break;x++;}
    const span=last-l+1;
    // JPEG compression and resampling can interrupt otherwise continuous dividers.
    if(span>w*.48&&matched/span>=.85&&(!best||span>best.r-best.l))best={c,l,r:last+1,y};
@@ -45,7 +46,7 @@ export function countOrbs(image){
  const median=a=>a.sort((x,y)=>x-y)[Math.floor(a.length/2)];
  const commonLeft=median(lines.map(l=>l.l)),commonRight=median(lines.map(l=>l.r));
  for(const line of lines){
-  const len=commonRight-commonLeft, left=Math.max(0,Math.floor(commonRight-len*.27)),right=Math.min(w,commonRight+Math.round(len*.025)),top=line.last+Math.round(len*.008),bottom=Math.min(h,line.last+Math.round(len*.073));
+  const len=commonRight-commonLeft, left=Math.max(0,Math.floor(commonRight-len*.27)),right=Math.min(w,commonRight+Math.round(len*.025)),top=line.last+Math.round(len*.008),bottom=Math.min(h,line.last+Math.round(len*depth));
   if(bottom-top<len*.037)return null;
   const [br,bg,bb]=rgb(Math.max(0,commonLeft+Math.floor(len*.5)),line.last+Math.round(len*.012)),back=(br+bg+bb)/3;
   const rw=right-left,rh=bottom-top,mask=new Uint8Array(rw*rh);
@@ -68,6 +69,11 @@ export function countOrbs(image){
  }
  return counts;
 }
+export function countOrbs(image){
+ // Try the original geometry first, then allow for larger orb rows. Each pass
+ // must independently find all three aligned circular slots in every category.
+ return countOrbsWithCrop(image,.073)||countOrbsWithCrop(image,.087)||countOrbsWithCrop(image,.096);
+}
 export function enrichOrbsOCR(text,imageColor){
  text=String(text??'');
  // Only normalize visually confusable OCR characters in the game title, not arbitrary chat.
@@ -79,4 +85,23 @@ export function enrichOrbsOCR(text,imageColor){
  const printed=text.match(/\b(\d+)\s+orbs?\s+earned\b/i);
  if(printed&&Number(printed[1])!==total)return text; // Never change a printed total.
  return text+(printed?'':'\n'+total+' orbs earned')+'\nOrbs by color: '+result.join(',');
+}
+
+// A full-image OCR pass can miss the centered header/footer on compressed shares.
+// Never assume today: the recovered header must contain the actual date, and the
+// total comes from the printed footer or all four independently verified rows.
+export async function recoverOrbsOCR(text,imageColor,readRegion){
+ const image=decodeColorPNG(imageColor);
+ if(!image)return text;
+ const counts=countOrbs(image);
+ if(!counts&&!/\bdaily\s*[o0]rbs\b/i.test(text))return text;
+ const {w,h}=image;
+ try{
+  const header=await readRegion({left:0,top:0,width:w,height:Math.floor(h*.29)});
+  const footer=await readRegion({left:0,top:Math.floor(h*.80),width:w,height:h-Math.floor(h*.80)});
+  const combined=String(header??'')+'\n'+String(footer??'');
+  const printed=combined.match(/\b(\d+)\s+orbs?\s+earned\b/i);
+  if(counts&&printed&&Number(printed[1])!==counts.reduce((a,b)=>a+b,0))return text;
+  return enrichOrbsOCR(combined,imageColor);
+ }catch{return text;}
 }
