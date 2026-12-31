@@ -10,6 +10,8 @@ import {reportTick,sendClosingPreviews,validPreviewRequest} from '../lib/report.
 import {defaults,dayAt} from '../lib/games.js';
 import {enrichOrbsOCR,recoverOrbsOCR} from './orbs-image.mjs';
 import {validateSubmission} from '../lib/submission.js';
+import {nativeImageOCR} from './native-ocr.mjs';
+import {parseRounds} from '../lib/rounds.js';
 const discover=process.argv.includes('--discover'),identify=process.argv.includes('--identify');
 const groupId=process.env.WHATSAPP_GROUP_ID||'';
 const testGroupId=process.env.WHATSAPP_TEST_GROUP_ID||'';
@@ -64,17 +66,32 @@ async function imageText(msg){
   try{
     const bytes=await downloadMediaMessage(msg,'buffer',{}, {logger});
     if(!Buffer.isBuffer(bytes)||bytes.length>MAX_IMAGE) return '';
-    if(!worker)worker=await createWorker('eng',1,{langPath:fileURLToPath(new URL('./node_modules/@tesseract.js-data/eng/4.0.0_best_int',import.meta.url)),cacheMethod:'none',gzip:true});
-    // Request text and the original color raster in the same OCR pass.
-    // Only retry targeted header/footer regions when the first pass cannot validate.
-    const {data}=await worker.recognize(bytes,{}, {text:true,imageColor:true});
-    const enriched=enrichOrbsOCR(data.text,data.imageColor);
-    if(!validateSubmission(enriched,dayAt(),{anchors,ocr:true}).error)return enriched;
-    const recovered=await recoverOrbsOCR(data.text,data.imageColor,async rectangle=>{
-      const {data:part}=await worker.recognize(bytes,{rectangle},{text:true});
-      return part.text;
-    });
-    return !validateSubmission(recovered,dayAt(),{anchors,ocr:true}).error?recovered:enriched;
+    const validate=value=>validateSubmission(value,dayAt(),{anchors,ocr:true});
+    const native=await nativeImageOCR(bytes);
+    const first=validate(native.text);
+    const hasColors=(value,result)=>!result.error&&result.score.game==='orbs'&&!!parseRounds(value,result.score,{ocr:true});
+    const log=(engine,result,value)=>console.log('Image OCR:',engine,result.error?'unreadable':result.score.game,hasColors(value,result)?'colors-verified':'no-colors');
+    if(!first.error&&(first.score.game!=='orbs'||hasColors(native.text,first))){
+      log('native',first,native.text);return native.text;
+    }
+    try{
+      if(!worker)worker=await createWorker('eng',1,{langPath:fileURLToPath(new URL('./node_modules/@tesseract.js-data/eng/4.0.0_best_int',import.meta.url)),cacheMethod:'none',gzip:true});
+      const {data}=await worker.recognize(bytes,{}, {text:true,imageColor:true});
+      const enriched=enrichOrbsOCR(data.text,data.imageColor);
+      let candidate=enriched;
+      if(validate(candidate).error)candidate=await recoverOrbsOCR(data.text,data.imageColor,async rectangle=>{
+        const {data:part}=await worker.recognize(bytes,{rectangle},{text:true});return part.text;
+      });
+      const second=validate(candidate);
+      if(!second.error&&(first.error||(hasColors(candidate,second)&&first.score.game===second.score.game&&first.score.date===second.score.date&&first.score.score===second.score.score))){
+        log('wasm',second,candidate);return candidate;
+      }
+      if(!first.error){log('native',first,native.text);return native.text;}
+      log(native.available?'both':'wasm',second,candidate);
+      return candidate||native.text;
+    }catch{
+      log('native-only',first,native.text);return native.text;
+    }
   }finally{releaseIdleWorker();}
 }
 async function drain(){
