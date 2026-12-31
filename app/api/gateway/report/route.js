@@ -3,12 +3,25 @@ import {shift} from '../../../../lib/games.js';
 import {syncMaptapDay} from '../../../../lib/maptap-sync.js';
 import {db,gatewayAuthorized,fail,body,HttpError,today} from '../../../../lib/server.js';
 import {closingPeriod,validPreviewRequest} from '../../../../lib/report.js';
+import {statsReplyForPlayer} from '../../../../lib/stats-reply.js';
+import {validStatsPreview} from '../../../../lib/report.js';
 import {leaderboardReply} from '../../../../lib/leaderboard-reply.js';
 export const dynamic='force-dynamic';
 export async function POST(request){
   try{
     if(!gatewayAuthorized(request))throw new HttpError(401,'No autorizado.');
     const input=await body(request);
+    if(input?.action==='statsPreview'){
+      const test=process.env.WHATSAPP_TEST_GROUP_ID,production=process.env.WHATSAPP_GROUP_ID;
+      const date=today();
+      if(!test||test===production||input.groupId!==test)throw new HttpError(403,'Grupo de prueba no autorizado.');
+      if(!validStatsPreview(input.requestId,input.playerId,date))throw new HttpError(400,'Prueba no válida.');
+      const client=db();
+      const {data:player,error}=await client.from('players').select('public_id,name').eq('public_id',input.playerId).eq('published',true).maybeSingle();
+      if(error)throw error;
+      if(!player)throw new HttpError(404,'Jugador no encontrado.');
+      return Response.json(await statsReplyForPlayer({client,player,date:shift(date,1),dataEnd:date}),{headers:{'Cache-Control':'no-store'}});
+    }
     if(['preview','previewAck'].includes(input?.action)){
       const test=process.env.WHATSAPP_TEST_GROUP_ID, production=process.env.WHATSAPP_GROUP_ID;
       if(!test||test===production||input.groupId!==test)throw new HttpError(403,'Grupo de prueba no autorizado.');

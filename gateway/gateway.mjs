@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
 import {mkdir,access,writeFile} from 'node:fs/promises';
 import {processMessage,groupJid,selectMessage,MAX_IMAGE,createDryRun,messageGroup} from './core.mjs';
-import {reportTick,sendClosingPreviews,validPreviewRequest} from '../lib/report.js';
+import {reportTick,sendClosingPreviews,validPreviewRequest,sendStatsPreview,validStatsPreview} from '../lib/report.js';
 import {defaults,dayAt} from '../lib/games.js';
 import {enrichOrbsOCR,recoverOrbsOCR} from './orbs-image.mjs';
 import {validateSubmission} from '../lib/submission.js';
@@ -51,6 +51,26 @@ async function rehearseClosings(){
     if(sent.length)console.log('Closing report previews sent:',sent.join(', '));
   }catch{console.error('Closing report preview interrupted. Check test group before retrying.');}
   finally{previewBusy=false;}
+}
+// A separate request allows a stats rehearsal without re-triggering closing reports.
+const statsPreviewRequest=process.env.STATS_PREVIEW_REQUEST||'';
+const statsPreviewPlayer=process.env.STATS_PREVIEW_PLAYER_ID||'';
+let statsPreviewBusy=false;
+async function rehearseStats(){
+  if(statsPreviewBusy||!validStatsPreview(statsPreviewRequest,statsPreviewPlayer,dayAt())||!testGroupId||testGroupId===groupId)return;
+  statsPreviewBusy=true;
+  const marker=resolve(authDir,'.stats-preview-'+statsPreviewRequest);
+  try{
+    const sent=await sendStatsPreview({
+      baseUrl,token,productionGroup:groupId,testGroup:testGroupId,requestId:statsPreviewRequest,playerId:statsPreviewPlayer,
+      alreadyAttempted:async()=>{try{await access(marker);return true}catch(e){if(e.code==='ENOENT')return false;throw e}},
+      reserve:async()=>{try{await writeFile(marker,'attempted',{flag:'wx',mode:0o600});return true}catch(e){if(e.code==='EEXIST')return false;throw e}},
+      sendImage:async(id,image,caption)=>{if(!connected||id!==testGroupId)throw Error('Disconnected');await active.sendMessage(id,{image,mimetype:'image/png',caption});},
+      fetcher:(url,options)=>fetch(url,{...options,signal:AbortSignal.timeout(20000)})
+    });
+    if(sent)console.log('Stats preview sent to test group.');
+  }catch{console.error('Stats preview interrupted. Check test group before retrying.');}
+  finally{statsPreviewBusy=false;}
 }
 function releaseIdleWorker(){
   clearTimeout(workerIdleTimer);
@@ -133,7 +153,7 @@ async function connect(){
         // Discovery is read-only and exits after showing the list.
         await stop();
       }else if(identify)console.log('Identification mode. Send a message to the selected test group. Sender IDs are output locally only.');
-      else{console.log('Listening to production group. Automatic reports:',reports?'ON':'OFF');if(testGroupId)console.log('Listening to test group. Dry run: ON. Database writes: OFF.');void rehearseClosings();}
+      else{console.log('Listening to production group. Automatic reports:',reports?'ON':'OFF');if(testGroupId)console.log('Listening to test group. Dry run: ON. Database writes: OFF.');void rehearseClosings();void rehearseStats();}
     }
     if(connection==='close'){
       connected=false;
