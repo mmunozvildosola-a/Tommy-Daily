@@ -1,6 +1,6 @@
 // Local-only image decoding and OCR. No chat contents or images are persisted.
 import {spawn} from 'node:child_process';
-import {enrichOrbsOCR,decodeColorPNG,countOrbs} from './orbs-image.mjs';
+import {enrichOrbsOCR,decodeColorPNG,countOrbs,normalizeOrbsOCR} from './orbs-image.mjs';
 
 function run(file,args,input,{timeout=15000,maxOutput=12000}={}){
  return new Promise(resolve=>{
@@ -32,7 +32,7 @@ export async function nativeImageOCR(bytes){
  const raster=await run('convert',[...limits,type+':-','-auto-orient','-resize','1600x1600>','-alpha','off','-depth','8','-strip','png24:-'],bytes,{maxOutput:12*1024*1024});
  if(!raster)return {text:'',available:false};
  const imageColor='data:image/png;base64,'+raster.toString('base64');
- let text=await recognize(raster);
+ let text=normalizeOrbsOCR(await recognize(raster));
  // If the image has the four verified orb rows but OCR missed its centered
  // title/date or footer, retry those regions with single-block segmentation.
  const decoded=decodeColorPNG(imageColor);
@@ -43,10 +43,21 @@ export async function nativeImageOCR(bytes){
    const region=await run('convert',[...limits,'png:-','-crop',w+'x'+height+'+0+'+top,'+repage','png24:-'],raster,{maxOutput:12*1024*1024});
    return region?recognize(region,'6'):'';
   };
-  const header=await crop(0,Math.floor(h*.29)),footer=await crop(Math.floor(h*.80),h-Math.floor(h*.80));
+  const header=normalizeOrbsOCR(await crop(0,Math.floor(h*.29))),footer=await crop(Math.floor(h*.80),h-Math.floor(h*.80));
   if(title.test(header)&&date.test(header)){
    const printed=text.match(/\b(\d+)\s+orbs?\s+earned\b/i),recovered=footer.match(/\b(\d+)\s+orbs?\s+earned\b/i);
    if(!printed||!recovered||printed[1]===recovered[1])text=header+'\n'+(recovered?footer:printed?printed[0]:footer);
+  }
+ }
+ // Tiny thumbs can lose the spacing and footer letters. Retry an upscaled
+ // raster for OCR only; the independent color detector still uses native pixels.
+ if(decoded&&Math.max(decoded.w,decoded.h)<1100&&(title.test(text)||counts)&&(!date.test(text)||!/\b\d+\s+orbs?\s+earned\b/i.test(text))){
+  const larger=await run('convert',[...limits,'png:-','-resize','1100x1100<','-depth','8','png24:-'],raster,{maxOutput:12*1024*1024});
+  if(larger){
+   const retry=normalizeOrbsOCR(await recognize(larger));
+   const oldTotal=text.match(/\b(\d+)\s+orbs?\s+earned\b/i),newTotal=retry.match(/\b(\d+)\s+orbs?\s+earned\b/i);
+   const oldDate=text.match(date),newDate=retry.match(date);
+   if(title.test(retry)&&newDate&&newTotal&&(!oldDate||oldDate[0].replace(/\s+/g,' ')===newDate[0].replace(/\s+/g,' '))&&(!oldTotal||oldTotal[1]===newTotal[1]))text=retry;
   }
  }
  const enriched=enrichOrbsOCR(text,imageColor);

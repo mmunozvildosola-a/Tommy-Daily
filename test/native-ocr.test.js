@@ -18,3 +18,10 @@ test('native OCR recovers year-end score and color breakdown from image file',{s
  assert.equal(parsed.score?.date,'2026-12-31');
  assert.deepEqual(parseRounds(result.text,parsed.score,{ocr:true}),[2,3,2,3]);
 });
+test('native OCR recovers January 1 and 7 orbs, including an empty category',{skip:!process.env.ORBS_JAN1_OCR_FIXTURE},async()=>{
+ const result=await nativeImageOCR(readFileSync(process.env.ORBS_JAN1_OCR_FIXTURE));
+ const parsed=validateSubmission(result.text,'2027-01-01',{ocr:true});
+ assert.equal(parsed.score?.score,7);
+ assert.equal(parsed.score?.date,'2027-01-01');
+ assert.deepEqual(parseRounds(result.text,parsed.score,{ocr:true}),[1,0,3,3]);
+});

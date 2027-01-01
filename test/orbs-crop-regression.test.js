@@ -51,3 +51,14 @@ test('targeted OCR recovery uses actual header date, never assumes today or over
  const noDate=await recoverOrbsOCR('unreadable',image,async rect=>rect.top===0?'Daily Orbs':'10 orbs earned');
  assert.ok(validateSubmission(noDate,date,{ocr:true}).error);
 });
+test('OCR merged day and year on a Daily Orbs receipt gives explicit date, including zero-orb categories',async()=>{
+ const {normalizeOrbsOCR}=await import('../gateway/orbs-image.mjs');
+ const input='Daily Orbs\nJanuary 12027\n7 orbs earned';
+ const parsed=validateSubmission(normalizeOrbsOCR(input),'2027-01-01',{ocr:true});
+ assert.deepEqual(parsed.score,{game:'orbs',score:7,date:'2027-01-01',puzzle:'2027-01-01'});
+ assert.equal(normalizeOrbsOCR('Daily Orbs\nDecember 312026'),'Daily Orbs\nDecember 31 2026');
+ assert.equal(normalizeOrbsOCR('ordinary chat\nJanuary 12027'),'ordinary chat\nJanuary 12027');
+ assert.ok(validateSubmission(normalizeOrbsOCR('Daily Orbs\nJanuary 322027\n7 orbs earned'),'2027-01-01',{ocr:true}).error);
+ assert.ok(validateSubmission(normalizeOrbsOCR('Daily Orbs\nJanuary 22027\n7 orbs earned'),'2027-01-01',{ocr:true}).error);
+ assert.ok(validateSubmission(normalizeOrbsOCR('Daily Orbs\nJanuary 1\n7 orbs earned'),'2027-01-01',{ocr:true}).error);
+});

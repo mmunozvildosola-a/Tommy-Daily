@@ -74,10 +74,15 @@ export function countOrbs(image){
  // must independently find all three aligned circular slots in every category.
  return countOrbsWithCrop(image,.073)||countOrbsWithCrop(image,.087)||countOrbsWithCrop(image,.096);
 }
+// Only inside a recognized receipt: repair OCR joining the day and four-digit
+// year on the printed date line. Never infer the date from the message time.
+export function normalizeOrbsOCR(value){
+ let text=String(value??'').replace(/\bdaily\s*[o0]rbs\b/gi,'Daily Orbs');
+ if(!/\bdaily\s*orbs\b/i.test(text))return text;
+ return text.replace(/^([ \t]*(?:January|February|March|April|May|June|July|August|September|October|November|December))[ \t]*(\d{1,2})(\d{4})([ \t]*)$/gim,'$1 $2 $3$4');
+}
 export function enrichOrbsOCR(text,imageColor){
- text=String(text??'');
- // Only normalize visually confusable OCR characters in the game title, not arbitrary chat.
- text=text.replace(/\bdaily\s*[o0]rbs\b/gi,'Daily Orbs');
+ text=normalizeOrbsOCR(text);
  if(!/\bdaily\s*orbs\b/i.test(text)||!/(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2}(?:st|nd|rd|th)?[,]?\s+\d{4}/i.test(text))return text;
  const result=countOrbs(decodeColorPNG(imageColor));
  if(!result)return text;
@@ -99,7 +104,7 @@ export async function recoverOrbsOCR(text,imageColor,readRegion){
  try{
   const header=await readRegion({left:0,top:0,width:w,height:Math.floor(h*.29)});
   const footer=await readRegion({left:0,top:Math.floor(h*.80),width:w,height:h-Math.floor(h*.80)});
-  const combined=String(header??'')+'\n'+String(footer??'');
+  const combined=normalizeOrbsOCR(String(header??'')+'\n'+String(footer??''));
   const printed=combined.match(/\b(\d+)\s+orbs?\s+earned\b/i);
   if(counts&&printed&&Number(printed[1])!==counts.reduce((a,b)=>a+b,0))return text;
   return enrichOrbsOCR(combined,imageColor);
