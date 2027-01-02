@@ -5,7 +5,7 @@ import {countOrbs,enrichOrbsOCR,recoverOrbsOCR} from '../gateway/orbs-image.mjs'
 import {validateSubmission} from '../lib/submission.js';
 import {parseRounds} from '../lib/rounds.js';
 
-function fixture(offset=50){
+function fixture(offset=50,coloredPartial=false){
  const w=1200,h=1350,channels=3,pixels=new Uint8Array(w*h*channels).fill(28);
  const colors=[[255,144,0],[76,175,80],[57,159,232],[165,65,178]],counts=[2,3,2,3];
  function put(x,y,rgb){pixels.set(rgb,(y*w+x)*3)}
@@ -17,6 +17,7 @@ function fixture(offset=50){
   for(let j=0;j<3;j++)for(let dy=-24;dy<=24;dy++)for(let dx=-24;dx<=24;dx++){
    const d=dx*dx+dy*dy;
    if(d<=24*24&&(j<counts[i]||d>=18*18||(i===0&&dx>=0)))put(860+j*60+dx,y+offset+dy,j<counts[i]?colors[i]:[122,122,122]);
+   if(coloredPartial&&i===0&&j===2&&d<=24*24)put(860+j*60+dx,y+offset+dy,d>=18*18||dx>=0||dy>=0?colors[i]:[28,28,28]);
    // Hearts/other marks below the orb row must not become extra orbs.
    if(d<=20*20)put(860+j*60+dx,y+offset+65+dy,[122,122,122]);
   }
@@ -61,4 +62,15 @@ test('OCR merged day and year on a Daily Orbs receipt gives explicit date, inclu
  assert.ok(validateSubmission(normalizeOrbsOCR('Daily Orbs\nJanuary 322027\n7 orbs earned'),'2027-01-01',{ocr:true}).error);
  assert.ok(validateSubmission(normalizeOrbsOCR('Daily Orbs\nJanuary 22027\n7 orbs earned'),'2027-01-01',{ocr:true}).error);
  assert.ok(validateSubmission(normalizeOrbsOCR('Daily Orbs\nJanuary 1\n7 orbs earned'),'2027-01-01',{ocr:true}).error);
+});
+
+test('colored partial orb is not counted as full, even with a colored rim',()=>{
+ assert.deepEqual(countOrbs(fixture(37,true)),[2,3,2,3]);
+});
+test('in-game superscript date is repaired only if explicit weekday corroborates it',async()=>{
+ const {normalizeOrbsOCR}=await import('../gateway/orbs-image.mjs');
+ const input='Daily Orbs Beta\n< Prev Saturday, January 2°49, 2027\n9 orbs earned';
+ assert.equal(validateSubmission(normalizeOrbsOCR(input),'2027-01-02',{ocr:true}).score.date,'2027-01-02');
+ assert.ok(validateSubmission(normalizeOrbsOCR('Daily Orbs\nSaturday, January 24, 2027\n9 orbs earned'),'2027-01-31',{ocr:true}).error);
+ assert.ok(validateSubmission(normalizeOrbsOCR('Daily Orbs\nMonday, January 2°49, 2027\n9 orbs earned'),'2027-01-02',{ocr:true}).error);
 });

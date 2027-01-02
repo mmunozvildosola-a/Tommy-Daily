@@ -25,3 +25,10 @@ test('native OCR recovers January 1 and 7 orbs, including an empty category',{sk
  assert.equal(parsed.score?.date,'2027-01-01');
  assert.deepEqual(parseRounds(result.text,parsed.score,{ocr:true}),[1,0,3,3]);
 });
+test('native OCR recognizes in-game screenshot without printed total and excludes colored partial orb',{skip:!process.env.ORBS_INGAME_OCR_FIXTURE},async()=>{
+ const result=await nativeImageOCR(readFileSync(process.env.ORBS_INGAME_OCR_FIXTURE));
+ const parsed=validateSubmission(result.text,'2027-01-02',{ocr:true});
+ assert.equal(parsed.score?.score,9);
+ assert.equal(parsed.score?.date,'2027-01-02');
+ assert.deepEqual(parseRounds(result.text,parsed.score,{ocr:true}),[2,3,3,1]);
+});
